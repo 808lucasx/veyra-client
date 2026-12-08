@@ -20,4 +20,6 @@ The backend runs at `https://89.144.42.173/veyra/` (plain IP, no domain).
   - Regenerate the capes with `java tools/GenerateCosmetics.java static`.
 - **Client mod:** `cd client && ./gradlew chiseledBuild`.
 
+Licensing: GPL-3.0 (`LICENSE`) for the launcher and client mod, AGPL-3.0 (`backend/LICENSE`) for the backend.
+
 See `PROGRESS.md` for status and `UPSTREAM.md` for provenance and licenses.
