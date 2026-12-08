@@ -36,7 +36,8 @@ UPSTREAM_TREE = "https://api.github.com/repos/Polyfrost/DataStorageV2/git/trees/
 PUBLIC = os.environ.get("VEYRA_PUBLIC_URL", "https://89.144.42.173/veyra").rstrip("/")
 DATA = Path(os.environ.get("VEYRA_DATA_DIR", "/var/lib/veyra-api"))
 DIST = DATA / "dist"
-LOCAL_JARS = Path(os.environ.get("VEYRA_LOCAL_JARS", "/opt/veyra-api/static/launcher/mods"))
+LOCAL_JARS = Path(os.environ.get("VEYRA_LOCAL_JARS", "/var/lib/veyra-api/jars"))
+MIN_CLIENT = (1, 0, 0)  # 0.x was the pre-OneClient custom mod; never ship it again
 MAX = 256 * 1024 * 1024
 TEXT = (".json", ".md", ".txt")
 UPSTREAM_MOD_ID = "Iw9mZi4a"  # PolyPlus on Modrinth
@@ -68,7 +69,7 @@ def write(path: Path, data: bytes) -> None:
 def client_jars(new: Path) -> None:
     mods = new / "mods"
     mods.mkdir(parents=True, exist_ok=True)
-    for source in (LOCAL_JARS, DIST / "launcher" / "mods"):
+    for source in (LOCAL_JARS,):
         if source.is_dir():
             for jar in source.glob("*.jar"):
                 shutil.copy2(jar, mods / jar.name)
@@ -93,6 +94,15 @@ def client_jars(new: Path) -> None:
             if len(path.parts) == 3 and path.parts[:2] == ("launcher", "mods") and path.suffix == ".jar":
                 write(mods / path.name, archive.read(info))
     print(f"client jars from {release['tag_name']}")
+    for jar in mods.glob("*.jar"):
+        if not is_current(jar):
+            jar.unlink()
+
+
+def is_current(jar: Path) -> bool:
+    version = jar.name[len("veyra-"):].split("+")[0]
+    parts = tuple(int(x) if x.isdigit() else 0 for x in re.split(r"[.-]", version)[:3])
+    return jar.name.startswith("veyra-") and parts >= MIN_CLIENT
 
 
 def jar_for(mods: Path, mc: str) -> Path | None:

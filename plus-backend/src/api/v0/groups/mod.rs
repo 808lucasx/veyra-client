@@ -1,0 +1,457 @@
+mod create;
+mod members;
+pub(crate) mod messages;
+
+pub(crate) use create::{GroupSummary, get_or_create_dm_group, summarize};
+
+use std::time::Duration;
+
+use aide::{OperationInput, OperationIo, axum::ApiRouter};
+use axum::{
+	extract::FromRequestParts,
+	http::{StatusCode, request::Parts},
+	response::{IntoResponse, Response},
+};
+use entities::{groups, sea_orm_active_enums::GroupKind, user};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use uuid::Uuid;
+
+use crate::api::{
+	ApiState,
+	permissions::{self, perm},
+	v0::account::{AuthenticatedPlayer, TokenAccess},
+};
+
+pub(crate) const ACT_AS_HEADER: &str = "x-polyplus-act-as";
+
+/// A Special Chat group: a plain group nobody owns or named.
+pub(crate) fn is_special(group: &groups::Model) -> bool {
+	group.kind == GroupKind::Group && group.owner_id.is_none() && group.name.is_none()
+}
+
+#[derive(Debug)]
+pub(super) struct ChatPlayer {
+	pub player: user::Model,
+	pub actual_id: i32,
+}
+
+impl OperationInput for ChatPlayer {
+	fn operation_input(
+		ctx: &mut aide::generate::GenContext,
+		operation: &mut aide::openapi::Operation,
+	) {
+		AuthenticatedPlayer::operation_input(ctx, operation);
+	}
+}
+
+impl FromRequestParts<ApiState> for ChatPlayer {
+	type Rejection = Response;
+
+	async fn from_request_parts(
+		parts: &mut Parts,
+		state: &ApiState,
+	) -> Result<Self, Self::Rejection> {
+		let caller = AuthenticatedPlayer::from_request_parts(parts, state)
+			.await?
+			.0;
+		let actual_id = caller.id;
+		let Some(header) = parts.headers.get(ACT_AS_HEADER) else {
+			return Ok(Self {
+				player: caller,
+				actual_id,
+			});
+		};
+
+		let uuid = header
+			.to_str()
+			.ok()
+			.and_then(|value| Uuid::parse_str(value).ok())
+			.ok_or_else(not_a_delegate)?;
+		let access = TokenAccess::from_request_parts(parts, state).await?;
+		let owner = delegated_owner(state, access, actual_id, uuid).await?;
+
+		Ok(Self {
+			player: owner,
+			actual_id,
+		})
+	}
+}
+
+fn not_a_delegate() -> Response {
+	(StatusCode::FORBIDDEN, "Not a delegate of that player").into_response()
+}
+
+/// Whether `user_id` may act as their delegators: only from a dashboard
+/// session, and only with a role holding `ACT_AS_DELEGATE`.
+pub(crate) async fn may_act_as_delegate(
+	state: &ApiState,
+	access: TokenAccess,
+	user_id: i32,
+) -> Result<bool, sea_orm::DbErr> {
+	Ok(access == TokenAccess::Dashboard && holds_delegate_permission(state, user_id).await?)
+}
+
+async fn holds_delegate_permission(state: &ApiState, user_id: i32) -> Result<bool, sea_orm::DbErr> {
+	let roles = permissions::roles_of(&state.database, user_id).await?;
+	Ok(permissions::has(permissions::union(&roles), perm::ACT_AS_DELEGATE))
+}
+
+/// The player `uuid`, if they delegated their chats to `actual_id` and
+/// `actual_id` [may act as a delegate](may_act_as_delegate).
+pub(crate) async fn delegated_owner(
+	state: &ApiState,
+	access: TokenAccess,
+	actual_id: i32,
+	uuid: Uuid,
+) -> Result<user::Model, Response> {
+	use entities::prelude::*;
+
+	let internal = |e: sea_orm::DbErr| GroupError::Database(e).into_response();
+	if !may_act_as_delegate(state, access, actual_id).await.map_err(internal)? {
+		return Err((
+			StatusCode::FORBIDDEN,
+			"Acting as a delegate needs a dashboard session and the ACT_AS_DELEGATE permission",
+		)
+			.into_response());
+	}
+	let owner = User::find()
+		.filter(user::Column::MinecraftUuid.eq(uuid))
+		.one(&state.database)
+		.await
+		.map_err(internal)?
+		.filter(|owner| !owner.blacklisted)
+		.ok_or_else(not_a_delegate)?;
+	DmDelegates::find_by_id((owner.id, actual_id))
+		.one(&state.database)
+		.await
+		.map_err(internal)?
+		.ok_or_else(not_a_delegate)?;
+	Ok(owner)
+}
+
+#[derive(Debug)]
+pub(super) struct OwnPlayer(pub user::Model);
+
+impl OperationInput for OwnPlayer {
+	fn operation_input(
+		ctx: &mut aide::generate::GenContext,
+		operation: &mut aide::openapi::Operation,
+	) {
+		AuthenticatedPlayer::operation_input(ctx, operation);
+	}
+}
+
+impl FromRequestParts<ApiState> for OwnPlayer {
+	type Rejection = Response;
+
+	async fn from_request_parts(
+		parts: &mut Parts,
+		state: &ApiState,
+	) -> Result<Self, Self::Rejection> {
+		let player = AuthenticatedPlayer::from_request_parts(parts, state)
+			.await?
+			.0;
+		if parts.headers.contains_key(ACT_AS_HEADER) {
+			return Err((
+				StatusCode::BAD_REQUEST,
+				"This route doesn't support x-polyplus-act-as",
+			)
+				.into_response());
+		}
+		Ok(Self(player))
+	}
+}
+
+pub(super) const MAX_DM_MEMBERS: usize = 2;
+pub(super) const MAX_GROUP_MEMBERS: usize = 50;
+pub(super) const MAX_PARTY_GROUP_MEMBERS: usize = 8;
+
+#[derive(thiserror::Error, Debug, OperationIo)]
+pub enum GroupError {
+	#[error("The requested player does not exist")]
+	PlayerMissing,
+	#[error("You cannot perform this action on yourself")]
+	SelfTarget,
+	#[error("That player is blocked, or has blocked you")]
+	Blocked,
+	#[error("You must be friends with a player to start a direct message")]
+	NotFriends,
+	#[error("No such group")]
+	GroupMissing,
+	#[error("You are not a member of that group")]
+	NotAMember,
+	#[error("Only the group owner may perform this action")]
+	NotOwner,
+	#[error("Direct messages cannot be renamed or have members added or removed")]
+	DmImmutable,
+	#[error("The Special Chat group cannot be left or renamed")]
+	SpecialChatImmutable,
+	#[error(
+		"Party chat members follow the party, leave or kick through the party instead"
+	)]
+	PartyManaged,
+	#[error("The Support chat cannot be renamed, left or have members changed")]
+	SupportManaged,
+	#[error("Messages in the Support chat cannot be edited or deleted")]
+	SupportMessagesFinal,
+	#[error("That group is full")]
+	GroupFull,
+	#[error("That player is already a member of this group")]
+	AlreadyMember,
+	#[error("No such message")]
+	MessageMissing,
+	#[error("Group names must be between 1 and 64 characters")]
+	InvalidName,
+	#[error("Message content must be between 1 and {0} characters")]
+	InvalidContent(usize),
+	#[error("You may only edit or delete your own messages")]
+	MessageForbidden,
+	#[error(
+		"You may only send one message to the Special Chat group every 72 \
+		 hours"
+	)]
+	RateLimited,
+	#[error("You are sending messages too quickly, please slow down")]
+	TooManyMessages,
+	#[error("Only the eagerly-created Special Chat group can be converted this way")]
+	NotSpecialChatGroup,
+	#[error("Only Special Chat accounts may convert this group")]
+	NotSpecialChatAccount,
+	#[error("Unable to query database: {0}")]
+	Database(#[from] sea_orm::error::DbErr),
+}
+
+impl IntoResponse for GroupError {
+	fn into_response(self) -> axum::response::Response {
+		crate::api::error_response(
+			match self {
+				Self::PlayerMissing | Self::GroupMissing | Self::MessageMissing => {
+					StatusCode::NOT_FOUND
+				}
+				Self::SelfTarget
+				| Self::Blocked
+				| Self::NotFriends
+				| Self::DmImmutable
+				| Self::SpecialChatImmutable
+				| Self::PartyManaged
+				| Self::SupportManaged
+				| Self::SupportMessagesFinal
+				| Self::GroupFull
+				| Self::AlreadyMember
+				| Self::NotSpecialChatGroup
+				| Self::NotSpecialChatAccount => StatusCode::CONFLICT,
+				Self::InvalidContent(_) | Self::InvalidName => StatusCode::BAD_REQUEST,
+				Self::NotAMember | Self::NotOwner | Self::MessageForbidden => {
+					StatusCode::FORBIDDEN
+				}
+				Self::RateLimited | Self::TooManyMessages => {
+					StatusCode::TOO_MANY_REQUESTS
+				}
+				Self::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+			},
+			self,
+		)
+	}
+}
+
+pub(crate) async fn find_user_by_uuid(
+	state: &ApiState,
+	uuid: uuid::Uuid,
+) -> Result<entities::user::Model, GroupError> {
+	use entities::{prelude::*, user};
+
+	User::find()
+		.filter(user::Column::MinecraftUuid.eq(uuid))
+		.one(&state.database)
+		.await?
+		.ok_or(GroupError::PlayerMissing)
+}
+
+pub(crate) async fn load_group(
+	state: &ApiState,
+	group_id: i32,
+) -> Result<entities::groups::Model, GroupError> {
+	use entities::prelude::*;
+
+	Groups::find_by_id(group_id)
+		.one(&state.database)
+		.await?
+		.ok_or(GroupError::GroupMissing)
+}
+
+pub(super) async fn require_membership(
+	state: &ApiState,
+	group_id: i32,
+	user_id: i32,
+) -> Result<entities::group_members::Model, GroupError> {
+	use entities::{group_members, prelude::*};
+
+	GroupMembers::find()
+		.filter(group_members::Column::GroupId.eq(group_id))
+		.filter(group_members::Column::UserId.eq(user_id))
+		.one(&state.database)
+		.await?
+		.ok_or(GroupError::NotAMember)
+}
+
+pub(super) async fn member_and_delegate_ids(
+	state: &ApiState,
+	group_id: i32,
+) -> Result<Vec<i32>, sea_orm::DbErr> {
+	use entities::{dm_delegates, prelude::*};
+
+	let mut ids = member_ids(state, group_id).await?;
+	let delegates = DmDelegates::find()
+		.filter(dm_delegates::Column::OwnerId.is_in(ids.clone()))
+		.all(&state.database)
+		.await?;
+	// Delegates who lost the permission no longer hear their delegators' chats.
+	for row in delegates {
+		if holds_delegate_permission(state, row.delegate_id).await? {
+			ids.push(row.delegate_id);
+		}
+	}
+	ids.sort_unstable();
+	ids.dedup();
+	Ok(ids)
+}
+
+pub(super) async fn member_ids(
+	state: &ApiState,
+	group_id: i32,
+) -> Result<Vec<i32>, sea_orm::DbErr> {
+	use entities::{group_members, prelude::*};
+
+	Ok(GroupMembers::find()
+		.filter(group_members::Column::GroupId.eq(group_id))
+		.all(&state.database)
+		.await?
+		.into_iter()
+		.map(|member| member.user_id)
+		.collect())
+}
+
+pub(super) fn member_cap(kind: &GroupKind) -> usize {
+	match kind {
+		GroupKind::Dm => MAX_DM_MEMBERS,
+		GroupKind::Group => MAX_GROUP_MEMBERS,
+		GroupKind::Party => MAX_PARTY_GROUP_MEMBERS,
+		GroupKind::Support => MAX_GROUP_MEMBERS,
+	}
+}
+
+pub(super) async fn try_consume_special_chat_cooldown(
+	state: &ApiState,
+	sender_id: i32,
+	target_id: i32,
+) -> Result<bool, sea_orm::DbErr> {
+	use sea_orm::{ConnectionTrait, Statement};
+
+	let result = state
+		.database
+		.query_one(Statement::from_sql_and_values(
+			state.database.get_database_backend(),
+			r#"
+			INSERT INTO special_chat_cooldowns (sender_id, target_id, last_sent_at)
+			VALUES ($1, $2, now())
+			ON CONFLICT (sender_id, target_id) DO UPDATE
+				SET last_sent_at = now()
+				WHERE special_chat_cooldowns.last_sent_at <= now() - make_interval(secs => $3)
+			RETURNING last_sent_at
+			"#,
+			[
+				sender_id.into(),
+				target_id.into(),
+				(state.settings.get().chat.special_chat_cooldown_secs as f64).into(),
+			],
+		))
+		.await?;
+
+	Ok(result.is_some())
+}
+
+pub(super) async fn special_chat_cooldown_target(
+	state: &ApiState,
+	group: &entities::groups::Model,
+	sender_id: i32,
+) -> Result<Option<i32>, sea_orm::DbErr> {
+	use entities::prelude::*;
+
+	if group.kind != GroupKind::Group || group.owner_id.is_some() || group.name.is_some()
+	{
+		return Ok(None);
+	}
+
+	let Some(sender) = User::find_by_id(sender_id).one(&state.database).await? else {
+		return Ok(None);
+	};
+	if state.special_chat_targets.contains(&sender.minecraft_uuid) {
+		return Ok(None);
+	}
+
+	let mut target_ids = Vec::new();
+	for member_id in member_ids(state, group.id).await? {
+		if member_id == sender_id {
+			continue;
+		}
+		let Some(member) = User::find_by_id(member_id).one(&state.database).await? else {
+			continue;
+		};
+		if state.special_chat_targets.contains(&member.minecraft_uuid) {
+			target_ids.push(member.id);
+		}
+	}
+
+	Ok(target_ids.into_iter().min())
+}
+
+pub(super) async fn enforce_special_chat_cooldown(
+	state: &ApiState,
+	group: &entities::groups::Model,
+	sender_id: i32,
+) -> Result<(), GroupError> {
+	let Some(cooldown_target_id) =
+		special_chat_cooldown_target(state, group, sender_id).await?
+	else {
+		return Ok(());
+	};
+
+	if !try_consume_special_chat_cooldown(state, sender_id, cooldown_target_id).await? {
+		return Err(GroupError::RateLimited);
+	}
+
+	Ok(())
+}
+
+pub(super) async fn special_chat_cooldown_until(
+	state: &ApiState,
+	sender_id: i32,
+	target_id: i32,
+) -> Result<Option<chrono::DateTime<chrono::FixedOffset>>, sea_orm::DbErr> {
+	use entities::{prelude::*, special_chat_cooldowns};
+
+	let row = SpecialChatCooldowns::find()
+		.filter(special_chat_cooldowns::Column::SenderId.eq(sender_id))
+		.filter(special_chat_cooldowns::Column::TargetId.eq(target_id))
+		.one(&state.database)
+		.await?;
+
+	let cooldown = state.settings.get().chat.special_chat_cooldown_secs;
+	Ok(row.map(|row| row.last_sent_at + Duration::from_secs(cooldown)))
+}
+
+pub(crate) fn v1_router() -> ApiRouter<ApiState> {
+	ApiRouter::new()
+		.merge(create::v1_router())
+		.merge(members::v1_router())
+}
+
+pub(super) async fn setup_router() -> ApiRouter<ApiState> {
+	ApiRouter::new().nest(
+		"/groups",
+		ApiRouter::new()
+			.merge(create::router())
+			.merge(members::router())
+			.merge(messages::router()),
+	)
+}

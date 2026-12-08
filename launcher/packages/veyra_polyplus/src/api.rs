@@ -26,6 +26,14 @@ type CachedTokens = HashMap<(String, Uuid), (String, Instant)>;
 
 static TOKENS: LazyLock<Mutex<CachedTokens>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// Veyra: the newest session token, for requests made without an account at hand
+/// (catalogue reads, and asset links that image loaders fetch without headers).
+static LAST_TOKEN: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+fn last_token() -> Option<String> {
+    LAST_TOKEN.read().ok().and_then(|token| token.clone())
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 pub enum BodySlot {
@@ -294,6 +302,9 @@ pub(crate) async fn token_for(
         None => login(client()?, account).await?,
     };
     tokens.insert(key, (token.clone(), Instant::now()));
+    if let Ok(mut last) = LAST_TOKEN.write() {
+        *last = Some(token.clone());
+    }
     Ok(token)
 }
 
@@ -317,6 +328,9 @@ pub(crate) async fn forget_token(account: Uuid) {
         .lock()
         .await
         .retain(|(_, owner), _| *owner != account);
+    if let Ok(mut last) = LAST_TOKEN.write() {
+        *last = None;
+    }
 }
 
 pub(crate) async fn send_authorized(
@@ -768,7 +782,10 @@ impl StoreSort {
 }
 
 pub fn asset_url(id: i32) -> String {
-    format!("{}/asset/{id}", base_url())
+    match last_token() {
+        Some(token) => format!("{}/asset/{id}?token={token}", base_url()),
+        None => format!("{}/asset/{id}", base_url()),
+    }
 }
 
 async fn get_public<T: DeserializeOwned>(
@@ -786,6 +803,7 @@ async fn get_public<T: DeserializeOwned>(
         .get(url)
         .timeout(REQUEST_TIMEOUT)
         .header("Accept", "application/json")
+        .bearer_auth(last_token().unwrap_or_default())
         .send()
         .await?;
     if !response.status().is_success() {
