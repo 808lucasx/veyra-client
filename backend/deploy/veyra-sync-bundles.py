@@ -41,6 +41,8 @@ MIN_CLIENT = (1, 0, 0)  # 0.x was the pre-OneClient custom mod; never ship it ag
 MAX = 256 * 1024 * 1024
 TEXT = (".json", ".md", ".txt")
 UPSTREAM_MOD_ID = "Iw9mZi4a"  # PolyPlus on Modrinth
+# Polyfrost's legal documents never apply to Veyra; static/launcher/tos.json is Veyra's.
+VEYRA_OWNED = {"tos.json"}
 
 
 def get(url: str, accept: str = "*/*") -> bytes:
@@ -135,9 +137,13 @@ def mirror_data(new: Path) -> None:
         rel = path[len("data/oneclient/"):]
         if any(part.startswith(".") for part in rel.split("/")) or rel.startswith("bundles/metadata"):
             continue
+        if rel in VEYRA_OWNED:
+            continue  # Veyra's own copy in static/ is served instead
         data = get(f"{UPSTREAM}/oneclient/{urllib.parse.quote(rel)}")
         if rel.endswith(TEXT):
             data = rebrand(data.decode("utf-8")).encode("utf-8")
+        if rel == "funfacts.txt":
+            data = b"".join(line for line in data.splitlines(keepends=True) if b"polyfrost" not in line.lower())
         write(new / rel, data)
         count += 1
     print(f"mirrored {count} launcher data files")
