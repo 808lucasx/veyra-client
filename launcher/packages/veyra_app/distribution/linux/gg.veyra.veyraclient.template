@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Veyra Client
+Comment=Veyra Client: play without limits.
+Exec={{exec}}
+Icon={{icon}}
+Type=Application
+Terminal=false
+StartupNotify=true
+Categories=Game;ActionGame;AdventureGame;Simulation;
+Keywords=mc;minecraft;game
+StartupWMClass={{exec}}
+Version=1.4

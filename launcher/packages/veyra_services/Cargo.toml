@@ -1,0 +1,22 @@
+[package]
+name = "veyra_services"
+description = "Client for the Veyra backend: sign-in and cosmetics"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+repository.workspace = true
+documentation.workspace = true
+readme.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+veyra_auth.workspace = true
+veyra_common.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true

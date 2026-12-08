@@ -1,0 +1,28 @@
+# upstream reference clones (pinned in UPSTREAM.md)
+/upstream/
+# temp / scratch
+.tmp/
+tmp/
+temp/
+*.log
+# build outputs & caches
+target/
+build/
+dist/
+.gradle/
+.kotlin/
+out/
+node_modules/
+__pycache__/
+run/
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+statlens*
+# ide
+.idea/
+.vscode/
+*.iml

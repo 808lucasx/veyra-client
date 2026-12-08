@@ -1,0 +1,14 @@
+{
+  "name": "Veyra Dark",
+  "colors": {
+    "light": false,
+    "page": "#101016",
+    "page_elevated": "#15151D",
+    "card": "#1B1A25",
+    "component": "#1B1A25",
+    "border": "#FFFFFF1A",
+    "text": "#F4F4F5",
+    "text_secondary": "#A1A1AA",
+    "accent": "#7C3AED"
+  }
+}

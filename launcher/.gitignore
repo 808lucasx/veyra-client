@@ -1,0 +1,6 @@
+/target
+.DS_Store
+/.idea
+OneLauncher.iml
+
+/packages/veyra_app/icons/generated/

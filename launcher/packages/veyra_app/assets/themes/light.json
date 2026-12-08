@@ -1,0 +1,14 @@
+{
+  "name": "Veyra Light",
+  "colors": {
+    "light": true,
+    "page": "#E9E4F7",
+    "page_elevated": "#EFEBFA",
+    "card": "#F5F2FD",
+    "component": "#FAF8FF",
+    "border": "#A3A3A34D",
+    "text": "#101016",
+    "text_secondary": "#52525B",
+    "accent": "#7C3AED"
+  }
+}
