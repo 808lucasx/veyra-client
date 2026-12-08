@@ -131,7 +131,7 @@ private const val ALPHA_CHANNEL = 3
 private const val CHANNEL_MAX = 255
 
 internal fun hostWorldAllowed(): Boolean =
-    !VeyraMainMenuConfig.hideMainMenuHostWorld && PrivacyConsent.allowsOnlineServices()
+    !VeyraMainMenuConfig.hideMainMenuHostWorld && PrivacyConsent.allowsOnlineServices() && gg.veyra.client.network.eos.EosMode.available
 
 @Composable
 internal fun PlayUnit(lobby: LobbyShell, modifier: Modifier) {
@@ -460,7 +460,7 @@ private fun PlayRow(lobby: LobbyShell, source: PlaySource) {
         singleplayer -> "Choose a world"
         else -> "Choose a server"
     }
-    val together = ready && canPlayTogether()
+    val together = ready && canPlayTogether() && (!singleplayer || gg.veyra.client.network.eos.EosMode.available)
     val hosted = leaderHostedWorld()
     val names by PlayerNamesRepository.names.collectAsState()
     Row(Modifier.padding(horizontal = PanelGutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

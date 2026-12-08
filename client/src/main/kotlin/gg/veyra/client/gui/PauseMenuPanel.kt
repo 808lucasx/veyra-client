@@ -128,7 +128,7 @@ object PauseMenuPanel {
         *///?} else {
         val menuHostsWorld = false
         //?}
-        val hostWorld = social && singleplayer && !menuHostsWorld
+        val hostWorld = social && singleplayer && !menuHostsWorld && gg.veyra.client.network.eos.EosMode.available
         if (VeyraPauseConfig.compactPauseMenuPanel) return compactLayout(screenHeight, menuLeft, menuRight, lastRow, social, hostWorld)
         val rightRoom = screenWidth - menuRight - MENU_GAP
         val rightWidth = minOf(WIDTH, rightRoom - MIN_EDGE_MARGIN)

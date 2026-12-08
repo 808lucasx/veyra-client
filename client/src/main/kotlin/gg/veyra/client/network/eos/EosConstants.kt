@@ -1,43 +1,45 @@
 package gg.veyra.client.network.eos
 
-import gg.veyra.VeyraConstants
-import gg.veyra.client.VeyraConfig
-
 object EosConstants {
     const val PRODUCT_NAME: String = "Veyra"
     const val PRODUCT_VERSION: String = "1.0"
 }
 
-enum class EosMode(
+/**
+ * Epic Online Services app used for hosting worlds and party voice.
+ *
+ * Veyra never uses Polyfrost's Epic app: Epic only trusts the login server registered with an app,
+ * and Polyfrost's app trusts Polyfrost's backend, not Veyra's. Hosting therefore stays switched off
+ * until Veyra's own app is configured through system properties or environment variables
+ * (`veyra.eos.productId` / `VEYRA_EOS_PRODUCT_ID`, and likewise sandboxId, deploymentId,
+ * clientId and clientSecret).
+ */
+class EosMode private constructor(
     val productId: String,
     val sandboxId: String,
     val deploymentId: String,
     val clientId: String,
     val clientSecret: String,
 ) {
-    PRODUCTION(
-        productId = "aabe44fc0a0d44018e62a0f9e5258df9",
-        sandboxId = "8c5ac0222b2d482b93266380379f8ce4",
-        deploymentId = "a2bda6c9ef96449d8f9bdfc5da802691",
-        clientId = "xyza7891YWUuhIbR2cLTLQE1fgZHc9yU",
-        clientSecret = "63otFXsi5+NEuM9HbNaL8DTZTpJ0b4d8qPtlwXdXfH8",
-    ),
-    TESTING(
-        productId = "d15c21eafb304dc5a53ad6d08c39f370",
-        sandboxId = "f7f54e093c944f31992f6fbea65a5d62",
-        deploymentId = "d4bce4f9c8d948a49bfbc2ed778c1577",
-        clientId = "xyza7891lRRPANUx4UBvPk7sPQKW4Bj3",
-        clientSecret = "Yg0LrWERplfk73bGx4UObG2Rt+sqRRYbIZyPpmIZeBw",
-    );
+    val configured: Boolean
+        get() = listOf(productId, sandboxId, deploymentId, clientId, clientSecret).all(String::isNotBlank)
 
     companion object {
-        private const val STAGING_URL = "https://89.144.42.173/veyra/plus"
+        private fun setting(name: String, env: String): String =
+            System.getProperty("veyra.eos.$name")?.trim().takeUnless { it.isNullOrEmpty() }
+                ?: System.getenv(env)?.trim().orEmpty()
 
-        val current: EosMode
-            get() = when (System.getProperty("veyra.eosMode")?.trim()?.lowercase()) {
-                "production" -> PRODUCTION
-                "testing" -> TESTING
-                else -> if (VeyraConstants.IS_TESTER || VeyraConfig.apiUrl.url == STAGING_URL) TESTING else PRODUCTION
-            }
+        val current: EosMode by lazy {
+            EosMode(
+                productId = setting("productId", "VEYRA_EOS_PRODUCT_ID"),
+                sandboxId = setting("sandboxId", "VEYRA_EOS_SANDBOX_ID"),
+                deploymentId = setting("deploymentId", "VEYRA_EOS_DEPLOYMENT_ID"),
+                clientId = setting("clientId", "VEYRA_EOS_CLIENT_ID"),
+                clientSecret = setting("clientSecret", "VEYRA_EOS_CLIENT_SECRET"),
+            )
+        }
+
+        /** Whether hosting worlds and party voice can work in this build. */
+        val available: Boolean get() = current.configured && EosNativeSupport.unsupportedReason == null
     }
 }

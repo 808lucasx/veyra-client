@@ -256,21 +256,9 @@ pub(super) fn is_sold() -> Condition {
 			.to_owned()
 	};
 
+	// Veyra: nothing is sold (every signed-in player owns everything), so the
+	// catalogue lists every cosmetic rather than only those with a storefront product.
 	Condition::all()
-		.add(
-			Condition::any()
-				.add(cosmetic::Column::StoreProductId.is_not_null())
-				.add(
-					cosmetic::Column::GroupId.in_subquery(
-						Query::select()
-							.column(cosmetic::Column::GroupId)
-							.from(cosmetic::Entity)
-							.and_where(cosmetic::Column::StoreProductId.is_not_null())
-							.and_where(cosmetic::Column::GroupId.is_not_null())
-							.to_owned(),
-					),
-				),
-		)
 		.add(
 			Condition::any()
 				.add(

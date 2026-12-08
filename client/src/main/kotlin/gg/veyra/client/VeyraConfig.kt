@@ -76,6 +76,9 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
     var adaptiveBlurApplied = false
 
     @JvmStatic @Include
+    var veyraAccentApplied = false
+
+    @JvmStatic @Include
     var animatiumItemPositionReset = false
 
     @JvmStatic @Include

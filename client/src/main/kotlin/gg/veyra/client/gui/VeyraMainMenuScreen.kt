@@ -579,7 +579,7 @@ private fun RightColumn(modifier: Modifier, screen: Screen, onAccounts: () -> Un
         if (!VeyraMainMenuConfig.hideMainMenuAltManager) {
             AccountPill(name = playerName(), onClick = onAccounts)
         }
-        if (!VeyraMainMenuConfig.hideMainMenuHostWorld && PrivacyConsent.allowsOnlineServices()) {
+        if (!VeyraMainMenuConfig.hideMainMenuHostWorld && PrivacyConsent.allowsOnlineServices() && gg.veyra.client.network.eos.EosMode.available) {
             HostWorldButton(screen)
         }
         if (!VeyraMainMenuConfig.hideMainMenuSocial && PrivacyConsent.allowsOnlineServices()) {

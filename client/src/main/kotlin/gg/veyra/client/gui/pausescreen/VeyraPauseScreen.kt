@@ -259,7 +259,7 @@ class VeyraPauseScreen(
     internal val online: Boolean get() = PrivacyConsent.allowsOnlineServices()
 
     internal val canHost: Boolean
-        get() = online && PauseWorldAccess.singleplayer && capture.entry(PauseSlot.WORLD)?.label != hostLabel
+        get() = online && gg.veyra.client.network.eos.EosMode.available && PauseWorldAccess.singleplayer && capture.entry(PauseSlot.WORLD)?.label != hostLabel
 
     private val hostLabel: String get() = PauseWorldAccess.hostLabel
 

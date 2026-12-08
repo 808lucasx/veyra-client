@@ -149,7 +149,7 @@ object PartyVoiceSettings {
         VeyraConfig.voiceSoundboardMonitor = percent
     }
 
-    fun voiceAvailable(): Boolean = VeyraConfig.voiceEnabled && EosNativeSupport.unsupportedReason == null
+    fun voiceAvailable(): Boolean = VeyraConfig.voiceEnabled && gg.veyra.client.network.eos.EosMode.available
 
     fun volumeOf(player: String): Float = memberVolumes[player.lowercase()] ?: DEFAULT_VOLUME
 

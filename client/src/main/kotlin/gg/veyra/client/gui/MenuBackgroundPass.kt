@@ -24,9 +24,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 
 private const val GLOW_STEPS = 12
 
-private val PanoramaBlackFlat = Color(0xFF11171C)
-private val PanoramaBlackGradient = Color(0xFF10161B)
-private val PanoramaGlowBlue = Color(0xFF1878F1)
+private val PanoramaBlackFlat = Color(0xFF101016)
+private val PanoramaBlackGradient = Color(0xFF0E0E14)
+private val PanoramaGlowBlue = Color(0xFF7C3AED)
 
 private class GlowSpot(
     val ax: Float,

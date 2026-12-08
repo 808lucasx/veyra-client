@@ -30,6 +30,7 @@ import gg.veyra.client.cosmetics.moments.Moments
 import gg.veyra.client.cosmetics.sets.DiscoveredBonuses
 import gg.veyra.client.featured.FeaturedServers
 import gg.veyra.client.features.AdaptiveBlurDefaults
+import gg.veyra.client.features.VeyraAccent
 import gg.veyra.client.features.AdvancedModCards
 import gg.veyra.client.features.BadMods
 import gg.veyra.client.features.DefaultModOrder
@@ -211,6 +212,7 @@ object VeyraClient {
         //? if < 1.21.4 && > 1.8.9
         /*step("lobby shaders") { LobbyPipelines.register() }*/
         step("adaptive blur") { AdaptiveBlurDefaults.initialize() }
+        step("accent colour") { VeyraAccent.initialize() }
         step("jvm advisor") { JvmAdvisor.initialize() }
         step("performance telemetry") { PerfTelemetry.initialize() }
         step("afk profiler") { AfkProfiler.initialize() }

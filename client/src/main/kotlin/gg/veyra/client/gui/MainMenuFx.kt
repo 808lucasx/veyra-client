@@ -59,10 +59,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 
 private const val PARALLAX_EASE = 0.02f
 
-private val GlowA = Color(0xFF1878F1)
-private val GlowB = Color(0xFF24D3EE)
-private val GlowC = Color(0xFF6D5EF6)
-private val FxPageBackground = Color(0xFF11171C)
+private val GlowA = Color(0xFF7C3AED)
+private val GlowB = Color(0xFFA78BFA)
+private val GlowC = Color(0xFF5B21B6)
+private val FxPageBackground = Color(0xFF101016)
 
 private class Blob(
     val ax: Float, val ay: Float,

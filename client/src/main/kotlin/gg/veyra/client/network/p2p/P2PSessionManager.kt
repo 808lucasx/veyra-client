@@ -120,6 +120,7 @@ object P2PSessionManager {
 
     fun earlyInitialize() {
         val unsupported = EosNativeSupport.unsupportedReason
+            ?: "Hosting worlds isn't available in Veyra yet.".takeUnless { EosMode.current.configured }
         if (unsupported == null) {
             applyConsent()
         } else {
@@ -159,7 +160,7 @@ object P2PSessionManager {
     private val consentLock = Any()
 
     fun applyConsent() {
-        if (EosNativeSupport.unsupportedReason != null) return
+        if (EosNativeSupport.unsupportedReason != null || !EosMode.current.configured) return
 
         synchronized(consentLock) {
             if (PrivacyConsent.allowsOnlineServices()) {
