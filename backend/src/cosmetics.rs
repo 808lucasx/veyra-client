@@ -55,9 +55,111 @@ impl Catalog {
         self.slots.len()
     }
 
+    /// Emotes are not worn: they fill the eight emote wheel slots `emote_1` to `emote_8`.
     fn fits(&self, slot: &str, id: &str) -> bool {
-        self.slots.get(id).is_some_and(|s| s == slot)
+        match self.slots.get(id).map(String::as_str) {
+            Some(EMOTE) => wheel_slot(slot),
+            Some(s) => s == slot,
+            None => false,
+        }
     }
+
+    fn is_emote(&self, id: &str) -> bool {
+        self.slots.get(id).is_some_and(|s| s == EMOTE)
+    }
+}
+
+const EMOTE: &str = "emote";
+const WHEEL_SLOTS: u8 = 8;
+/// A looping emote plays until its player stops it; this bounds one whose stop never arrived.
+const EMOTE_TTL_MS: i64 = 5 * 60 * 1000;
+
+fn wheel_slot(slot: &str) -> bool {
+    slot.strip_prefix("emote_")
+        .and_then(|n| n.parse::<u8>().ok())
+        .is_some_and(|n| (1..=WHEEL_SLOTS).contains(&n))
+}
+
+/// Emotes playing right now: uuid -> (emote id, start in unix ms). In memory on purpose: it is
+/// a live signal that is worthless after a restart.
+#[derive(Default)]
+pub struct LiveEmotes(std::sync::Mutex<HashMap<String, (String, i64)>>);
+
+impl LiveEmotes {
+    fn set(&self, uuid: &str, emote: Option<(String, i64)>) {
+        let mut map = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if map.len() > 4096 {
+            let now = chrono::Utc::now().timestamp_millis();
+            map.retain(|_, (_, started)| now - *started < EMOTE_TTL_MS);
+        }
+        match emote {
+            Some(e) => {
+                map.insert(uuid.to_owned(), e);
+            }
+            None => {
+                map.remove(uuid);
+            }
+        }
+    }
+
+    fn active(&self, uuids: &[String], now: i64) -> HashMap<String, LiveEmote> {
+        let map = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        uuids
+            .iter()
+            .filter_map(|u| {
+                let (id, started) = map.get(u)?;
+                (now - started < EMOTE_TTL_MS)
+                    .then(|| (u.clone(), LiveEmote { id: id.clone(), started: *started }))
+            })
+            .collect()
+    }
+}
+
+#[derive(Serialize)]
+pub struct LiveEmote {
+    id: String,
+    started: i64,
+}
+
+#[derive(Serialize)]
+pub struct ActiveEmotes {
+    /// Server clock in unix ms, so clients line remote emotes up with their own clock.
+    now: i64,
+    emotes: HashMap<String, LiveEmote>,
+}
+
+#[derive(Deserialize)]
+pub struct PlayEmote {
+    id: Option<String>,
+}
+
+/// Starts (`{"id": "veyra_wave"}`) or stops (`{"id": null}`) the caller's emote for everyone watching.
+pub async fn play_emote(
+    AxState(state): AxState<State>,
+    user: AuthUser,
+    Json(req): Json<PlayEmote>,
+) -> ApiResult<Json<ActiveEmotes>> {
+    let now = chrono::Utc::now().timestamp_millis();
+    match req.id {
+        Some(id) if state.catalog.is_emote(&id) => state.emotes.set(&user.uuid, Some((id, now))),
+        Some(_) => return Err(ApiError::BadRequest("unknown emote")),
+        None => state.emotes.set(&user.uuid, None),
+    }
+    let emotes = state.emotes.active(std::slice::from_ref(&user.uuid), now);
+    Ok(Json(ActiveEmotes { now, emotes }))
+}
+
+/// Emotes the given players are playing right now (players not emoting are omitted).
+pub async fn active_emotes(
+    AxState(state): AxState<State>,
+    Json(req): Json<BatchRequest>,
+) -> ApiResult<Json<ActiveEmotes>> {
+    if req.uuids.len() > MAX_BATCH {
+        return Err(ApiError::BadRequest("too many uuids"));
+    }
+    let uuids: Vec<String> = req.uuids.iter().filter_map(|u| normalize_uuid(u)).collect();
+    let now = chrono::Utc::now().timestamp_millis();
+    Ok(Json(ActiveEmotes { now, emotes: state.emotes.active(&uuids, now) }))
 }
 
 fn valid_key(s: &str) -> bool {

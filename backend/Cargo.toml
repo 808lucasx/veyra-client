@@ -7,7 +7,7 @@ description = "Veyra Client backend: game metadata, distribution, auth and cosme
 publish = false
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "fs", "sync"] }
 tower-http = { version = "0.6", default-features = false, features = ["fs"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls", "gzip"] }

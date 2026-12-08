@@ -6,11 +6,13 @@
 //!                Released client bundles synced into `<data>/dist` take precedence over `static/`.
 //! - `/v1/auth/*` Minecraft-ownership login through Mojang's session server ([`auth`]).
 //! - `/v1/...`    cosmetics catalog and equipment sync; every cosmetic is free ([`cosmetics`]).
+//!                Live emotes: `/v1/me/emote` starts or stops one, `/v1/emotes/active` reads them.
 
 mod auth;
 mod cosmetics;
 mod error;
 mod meta;
+mod plus;
 mod ratelimit;
 
 use std::net::SocketAddr;
@@ -53,6 +55,9 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub catalog: cosmetics::Catalog,
     pub challenges: auth::Challenges,
+    pub emotes: cosmetics::LiveEmotes,
+    pub plus: plus::Catalog,
+    pub plus_live: plus::Live,
     pub limiter: ratelimit::Limiter,
 }
 
@@ -88,6 +93,8 @@ async fn main() -> anyhow::Result<()> {
 
     let catalog = cosmetics::Catalog::load(&config.static_dir.join("cosmetics/catalog.json"))?;
     tracing::info!(count = catalog.len(), "cosmetics catalog loaded");
+    let plus = plus::Catalog::load(&config.data_dir)?;
+    tracing::info!(count = plus.len(), "plus catalog loaded");
 
     let state: State = Arc::new(AppState {
         config,
@@ -95,6 +102,9 @@ async fn main() -> anyhow::Result<()> {
         http,
         catalog,
         challenges: auth::Challenges::default(),
+        emotes: cosmetics::LiveEmotes::default(),
+        plus,
+        plus_live: plus::Live::default(),
         limiter: ratelimit::Limiter::new(120, Duration::from_secs(60)),
     });
 
@@ -109,7 +119,11 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/cosmetics/equipped", post(cosmetics::equipped_batch))
         .route("/v1/players/{uuid}/cosmetics", get(cosmetics::equipped_one))
         .route("/v1/me/cosmetics", get(cosmetics::my_equipped).put(cosmetics::set_equipped))
+        .route("/v1/me/emote", post(cosmetics::play_emote))
+        .route("/v1/emotes/active", post(cosmetics::active_emotes))
+        .merge(plus::limited())
         .layer(axum::middleware::from_fn_with_state(state.clone(), ratelimit::layer))
+        .merge(plus::unlimited())
         .nest_service("/meta", ServeDir::new(state.config.data_dir.join("meta")))
         .nest_service(
             "/dist",
@@ -148,6 +162,7 @@ async fn housekeeping(state: State) {
         tick.tick().await;
         state.challenges.prune();
         state.limiter.prune();
+        state.plus_live.prune();
         if let Err(err) = sqlx::query("DELETE FROM sessions WHERE expires_at < ?")
             .bind(chrono::Utc::now().timestamp())
             .execute(&state.db)

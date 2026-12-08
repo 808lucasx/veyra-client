@@ -1,7 +1,25 @@
 # Veyra Client — progress
 
 ## Current objective
-The client mod and bundles are done and deployed. Remaining work needs user input (MSA client id) or is polish. See Next.
+Port everything in-game from OneClient/PolyPlus that the spec allows (user, 2026-12-08: "do not stop before you have implemented everything").
+
+**PIVOT (user, 2026-12-08):** "authentic remake just renamed to Veyra; take ALL cosmetics that are in oneclient, don't generate own ones". User says Polyfrost agreed on condition the client stays between friends. No manual allowlist (user, 2026-12-08): every account that signs in through the launcher/client automatically gets all cosmetics and emotes. GitHub repo stays public (user's call), so imported Polyfrost assets must NEVER be committed or put in public releases — server data only, served only to signed-in players.
+
+New plan (supersedes A–G below where they conflict):
+- [x] P1. Backend (deployed 2026-12-08: src/plus.rs at /veyra/plus, importer ran: 107 groups / 546 files in /var/lib/veyra-api/plus, Apache ws ProxyPass added, gating verified): imported assets served only to signed-in sessions (no list); importer that mirrors plus.polyfrost.org `/cosmetics` (107 groups, ~273 files: capes, hats, wings, backpacks, boots, gloves, auras, pets, shoulder, emotes) into server data; implement the PolyPlus client API subset: `account/login` (Mojang hasJoined, same as ours), `account/status`, `cosmetics`, `cosmetics/definitions`, `cosmetics/player` GET/PUT, `players/resolve`, `websocket` (cosmetic/emote sync). Asset URLs point at an authenticated veyra route.
+- [ ] P2. Client: fork OneClient + PolyPlus (GPL-3.0) as-is, renamed (gg.veyra, Veyra branding/logos), API URL -> Veyra backend; social/party/chat/store features switched off (outside scope). Replaces my own client code (Mc/gui/engine wrappers).
+- [ ] P3. Remove generated cosmetics (GenerateCosmetics output, catalog items) and the old capes if the user wants only OneClient's.
+- [ ] P4. Launcher wardrobe reads the same catalog (authenticated). Docs + attribution. Commit (no imported assets).
+
+Old plan (A–E built and verified in-game on 26.3/1.21.10 on 2026-12-08, now being replaced by the fork):
+- [x] A. Assets: original Bedrock bundles (plusrenderer zip format: manifest.json, models/*.geo.json, textures/*.png, animations/*.animation.json) for hat, glasses, wings, backpack, shoulder, aura, boots, left/right hand, pet + emotes. Generator `backend/tools/GenerateCosmetics.java` (needs plusrenderer jar on the classpath to validate and render previews).
+- [ ] B. Backend: catalog v2 (kind, bundle path+sha1), emote wheel slots `emote_1..8`, live emote endpoints. Deploy.
+- [ ] C. Client engine: plusrenderer 1.3.2 (GPL-3.0, repo.polyfrost.org) jar-in-jar; per-wearer Renderer (player slot 0 hidden, cosmetics slots 1..n), vanilla part poses via setGamePart, mesh drawn in a player render layer. All 7 versions.
+- [ ] D. Emotes: loadEmote on slot 0, partDelta added to vanilla parts after setupAnim; emote wheel; sync via backend.
+- [ ] E. In-game screens: Veyra main menu (OneClient feature, vanilla toggle), cosmetics screen (equip, preview, visibility), pause-menu button; in-game auth via Mojang session join.
+- [ ] F. Launcher Wardrobe: categories, emote wheel slots, previews.
+- [ ] G. Docs (UPSTREAM, RENDERING, COMPATIBILITY), commit.
+Excluded by spec: OneConfig ClickGUI/HUD/mods, social, parties, lobby, voice, world hosting.
 
 ## Done
 - **Launcher** (`launcher/`, OneLauncher v2.14.1 fork; crates renamed `oneclient_*` → `veyra_*`):
