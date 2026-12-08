@@ -74,3 +74,15 @@ Excluded by spec: OneConfig ClickGUI/HUD/mods, social, parties, lobby, voice, wo
   - Diff workspace: .tmp/ldiff (summary.txt lists per-file removed/added lines).
 - NEXT backend: those features need Polyfrost's real plus-backend (AGPL, upstream/plus-backend): Postgres + MinIO on localhost, port != 8080 (taken), PayNow placeholders, role with EQUIP_ANY_COSMETIC auto-granted to every user, catalog seeded from /var/lib/veyra-api/plus, catalog/files gated to signed-in.
 - Push still needs `gh auth refresh -h github.com -s workflow`.
+
+## Status 2026-12-08 (night) — supersedes the "evening" block
+- Scope for now (user): 1.8.9 and 26.3 only.
+- Client jars 1.0.0 for 1.8.9 + 26.3 built, on server in /var/lib/veyra-api/jars; bundle sync LIVE (timer), 1.8.9 4 packs, 26.3 5 packs incl. SkyBlock, PolyPlus entry -> Veyra jar; other versions drop PolyPlus until a jar exists. Sync never ships <1.0.0 jars and keeps Veyra's tos.json (static/) over Polyfrost's; funfacts filtered.
+- Launcher re-forked on upstream OneLauncher (commit cbcd705): wardrobe, chat, lobby/party, invites, share, cloud sync, export, feedback restored; veyra_polyplus crate replaces veyra_services. Rename rule: `s#/oneclient/#/launcher/#; s/oneclient_/veyra_/`. Invite flow never installs PolyPlus from Modrinth. Asset links carry `?token=` (image loaders can't send headers).
+- REAL BACKEND LIVE: `plus-backend/` = fork of Polyfrost plus-backend (AGPL). Server: veyra-plus.service on 127.0.0.1:8796 (/opt/veyra-plus), Postgres 16 db veyra_plus (localhost), Garage S3 veyra-garage.service (127.0.0.1:3900 s3, :3902 web; buckets veyra-plus, veyra-sync). Config /etc/veyra-plus/*.env (secrets, never print). Build: /opt/veyra-plus-build/{src,target}, toolchain 1.97.
+  - veyra/setup.sql: role "Veyra" with EQUIP_ANY_COSMETIC + trigger auto-assigning it to every user.
+  - veyra/seed-catalog.py: seeded 273 cosmetics/emotes via /cosmetics/manage/create (temp api token, revoked after).
+  - src/api/veyra_gate.rs: everything requires a player token except login/refresh/oidc/paynow webhooks.
+  - Apache: /veyra/plus/ -> 8796 (+websocket), /veyra/plus-files/ -> Garage web (unguessable UUIDv7 object names, no listing). Old veyra-api /plus routes are now unused.
+- Client: news (static/news/rss.xml), status (static/status/index.json), help links -> Veyra. Remaining Polyfrost logo icons replaced (launcher icon-logo + pixel variant, client modicons/veyra.svg).
+- TODO: replace onboarding screenshots hudfirst/{mods-menu,hud-editor}.png (show ONECLIENT UI) with Veyra shots; end-to-end test needs the user to sign in with Microsoft in the launcher; EOS P2P world hosting needs an own Epic (EOS) app — not available; delete VeyraDev test session from veyra.db; push needs `gh auth refresh -h github.com -s workflow`.
