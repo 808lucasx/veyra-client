@@ -59,3 +59,18 @@ Excluded by spec: OneConfig ClickGUI/HUD/mods, social, parties, lobby, voice, wo
 1. With an MSA client id: sign in via the launcher, install a bundle, equip a cape in the Wardrobe, and verify in game (F5) on 1.8.9, 1.21.x and 26.x.
 2. Optional: in-game equip UI (would need PolyCompose; out of scope unless requested). More cosmetic slots need models.
 3. Release packaging: `cargo packager` for the launcher once signing and updater keys exist.
+
+## Status 2026-12-08 (evening) — resume here
+- DONE P1 backend subset (/veyra/plus, src/plus.rs, + account/refresh) deployed; importer ran (546 files, server only).
+- DONE client = Veyra fork of PolyPlus in `client/` (commit 66e6491). Verified in-game 26.3: onboarding, main menu/lobby, wardrobe, catalog from Veyra backend, cape + 3D wings equip, saved server-side. Old custom client archived at .tmp/old-client-src.tgz.
+  - Uncommitted: "ONECLIENT" wordmark texts -> "VEYRA", brand/veyra.svg text-only. Commit after build.
+  - Background build of all versions: `client/` `buildAndCollect` -> .tmp/veyra-all.log, jars in client/build/libs/1.0.0.
+  - TODO: port fork to 1.21.10 (PolyPlus lacks it); accent colour (still OneConfig blue); status.polyfrost.org + Polyfrost blog feed still referenced.
+- DONE bundle sync rewrite (backend/deploy/veyra-sync-bundles.py, commit 3bbce39): mirrors OneClient data + all per-version bundles (30 stable/30 nightly), PolyPlus entry -> Veyra jar. Dry-run OK, NOT yet live. Before going live: put fork jars on server (change LOCAL_JARS to /var/lib/veyra-api/jars, upload), remove old veyra-0.1.0 jars/mrpacks from backend/static/launcher, install script as /opt/veyra-api/veyra-sync-bundles.py, run.
+- Dev test session for uuid 5f1c2a3b0d4e4f6a9b8c7d6e5f4a3b2c (name VeyraDev) exists in veyra.db, expires ~6h; delete it plus its plus_equipped rows.
+- NEXT launcher re-fork (100% OneLauncher): restore wardrobe/player_model/cosmetic_bundle, veyra_polyplus crate (replaces veyra_services; plus_api_url = veyra_api!("/plus")), chat, lobby, invites, share, cloud_sync, settings_files, feedback, export_files.
+  - Rename rule for restoring upstream files (matches 463/468 existing files): `s#/oneclient/#/launcher/#g; s/oneclient_/veyra_/g` only; keep OneClient identifiers.
+  - Keep Veyra changes: veyra_common constants/consent/paths, net config URL, msa ensure_configured, discord Option id, reporting Sentry opt-in, status.rs, app constants (updater key, repo URLs), ipc pipe names, Veyra.jpg background, platform HELP/REPORT URLs, avatar/skin (no Mojang skins bundled), Cargo packaging metadata, icons/themes/distribution, launch.rs VEYRA_MSA_CLIENT_ID env.
+  - Diff workspace: .tmp/ldiff (summary.txt lists per-file removed/added lines).
+- NEXT backend: those features need Polyfrost's real plus-backend (AGPL, upstream/plus-backend): Postgres + MinIO on localhost, port != 8080 (taken), PayNow placeholders, role with EQUIP_ANY_COSMETIC auto-granted to every user, catalog seeded from /var/lib/veyra-api/plus, catalog/files gated to signed-in.
+- Push still needs `gh auth refresh -h github.com -s workflow`.
