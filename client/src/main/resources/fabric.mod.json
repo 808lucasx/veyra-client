@@ -3,18 +3,55 @@
     "id": "${mod_id}",
     "version": "${mod_version}",
     "name": "${mod_name}",
-    "description": "Veyra Client: free cosmetics for every Veyra player. Play without limits.",
-    "authors": ["Veyra contributors"],
-    "license": "GPL-3.0-only",
-    "icon": "assets/veyra/icon.png",
+    "icon": "icon.png",
+    "description": "${mod_description}",
+    "authors": [
+        "Veyra"
+    ],
+    "contributors": [
+        "Polyfrost (PolyPlus, GPL-3.0)"
+    ],
     "environment": "client",
     "entrypoints": {
-        "client": ["gg.veyra.client.VeyraClient"]
+        "preLaunch": [
+            "gg.veyra.VeyraPreLaunch"
+        ],
+        "client": [
+            "gg.veyra.VeyraEntrypoint"
+        ],
+        "voicechat": [
+            "gg.veyra.client.network.p2p.P2PVoicechatPlugin"
+        ],
+        "debugify": [
+            "gg.veyra.compat.DebugifyBannableFixes"
+        ],
+        "mixinsquared": [
+            "gg.veyra.compat.RrlsMixinCanceller"
+        ]
     },
-    "mixins": ["mixins.${mod_id}.json"],
+    "languageAdapters": {
+        "veyra-early": "gg.veyra.compat.EarlyConfigAdapter"
+    },
+    "mixins": [
+        "mixins.${mod_id}.json"
+    ],
     "depends": {
-        "minecraft": "${mc_compat}",
+        "minecraft": "${minor_mc_version}",
+        "fabric-api": "*",
         "fabricloader": ">=0.16.0",
-        "java": ">=${java}"
+        "java": ">=21",
+        "fabric-language-kotlin": ">=1.14.1",
+        "oneconfigv1": ">=${oneconfig_version}",
+        "polycompose": ">=${polycompose_version}"
+    },
+    "suggests": {
+        "controlify": "*"
+    },
+    "breaks": {
+        "auto-reauth": "*",
+        "wwaypoints": "<0.8.0"
+    },
+    "conflicts": {
+        "rrls": "*"
     }
 }

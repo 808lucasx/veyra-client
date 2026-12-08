@@ -65,10 +65,13 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/bundles"
-          java tools/MakeBundles.java "build/libs/$VERSION" "$out" https://89.144.42.173/veyra
+          # The server builds the per-version bundles (OneClient's mod lists + these jars); see
+          # backend/deploy/veyra-sync-bundles.py. The release only carries the jars.
+          mkdir -p "$out/launcher/mods"
+          find "build/libs/$VERSION" -name 'veyra-*.jar' ! -name '*-sources.jar' -exec cp {} "$out/launcher/mods/" \;
+          ls "$out/launcher/mods"
           (cd "$out" && zip -qrX "$RUNNER_TEMP/veyra-bundles.zip" launcher)
           (cd "$RUNNER_TEMP" && sha256sum veyra-bundles.zip > veyra-bundles.zip.sha256)
-          cat "$out/launcher/bundles/stable/metadata.json"
 
       - name: Create or update the release
         env:
