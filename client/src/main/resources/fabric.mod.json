@@ -1,0 +1,20 @@
+{
+    "schemaVersion": 1,
+    "id": "${mod_id}",
+    "version": "${mod_version}",
+    "name": "${mod_name}",
+    "description": "Veyra Client: free cosmetics for every Veyra player. Play without limits.",
+    "authors": ["Veyra contributors"],
+    "license": "GPL-3.0-only",
+    "icon": "assets/veyra/icon.png",
+    "environment": "client",
+    "entrypoints": {
+        "client": ["gg.veyra.client.VeyraClient"]
+    },
+    "mixins": ["mixins.${mod_id}.json"],
+    "depends": {
+        "minecraft": "${mc_compat}",
+        "fabricloader": ">=0.16.0",
+        "java": ">=${java}"
+    }
+}

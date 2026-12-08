@@ -1,3 +1,25 @@
 {
-  "versions" : {}
+  "versions": {
+    "1.21.1": {
+      "fabric": [{"path": "/launcher/bundles/stable/veyra-1.21.1-fabric.mrpack", "sha1": "6666b072686bfdc09e04390a122659e44fca3e38"}]
+    },
+    "1.21.10": {
+      "fabric": [{"path": "/launcher/bundles/stable/veyra-1.21.10-fabric.mrpack", "sha1": "90c3bfbebe4e80b66ee25fa8625d307a829acddf"}]
+    },
+    "1.21.11": {
+      "fabric": [{"path": "/launcher/bundles/stable/veyra-1.21.11-fabric.mrpack", "sha1": "059c5f862d3e5d7b98db6a27fb1286dfdc197315"}]
+    },
+    "1.8.9": {
+      "ornithe": [{"path": "/launcher/bundles/stable/veyra-1.8.9-ornithe.mrpack", "sha1": "3827fc5714ba2259690e7aeb6334e145c2b217a8"}]
+    },
+    "26.1.2": {
+      "fabric": [{"path": "/launcher/bundles/stable/veyra-26.1.2-fabric.mrpack", "sha1": "4811f233511e88923dd8073d3b4349c8b80cb9d0"}]
+    },
+    "26.2": {
+      "fabric": [{"path": "/launcher/bundles/stable/veyra-26.2-fabric.mrpack", "sha1": "b3bcc4cb04b3f67a90f90c17e3e361a7ac370e18"}]
+    },
+    "26.3": {
+      "fabric": [{"path": "/launcher/bundles/stable/veyra-26.3-fabric.mrpack", "sha1": "4694e1d127e66c42c6b9e929452b70c836380b1c"}]
+    }
+  }
 }
