@@ -32,8 +32,8 @@ internal class NewsPost(
 )
 
 internal object NewsFeed {
-    const val BLOG_URL = "https://polyfrost.org/blog"
-    private const val FEED_URL = "https://polyfrost.org/rss.xml"
+    const val BLOG_URL = "https://89.144.42.173/veyra/dist/news/"
+    private const val FEED_URL = "https://89.144.42.173/veyra/dist/news/rss.xml"
     private const val REFRESH_MS = 30 * 60 * 1000L
     private const val MAX_POSTS = 30
 

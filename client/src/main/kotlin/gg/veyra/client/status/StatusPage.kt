@@ -70,11 +70,11 @@ data class ServiceStatus(
 }
 
 object StatusPage {
-    const val PAGE_URL = "https://status.polyfrost.org"
+    const val PAGE_URL = "https://89.144.42.173/veyra/dist/status/"
     const val OPERATIONAL = "operational"
     const val MAINTENANCE = "maintenance"
 
-    private const val FEED_URL = "https://status.polyfrost.org/index.json"
+    private const val FEED_URL = "https://89.144.42.173/veyra/dist/status/index.json"
     private const val POLL_INTERVAL_MS = 5 * 60 * 1000L
     private const val RESOURCE_TYPE = "status_page_resource"
     private const val BACKEND_SERVICE = "Veyra"
@@ -100,7 +100,7 @@ object StatusPage {
     }
 
     fun disconnectHint(): String =
-        if (_status.value?.affects(BACKEND_SERVICE) == true) " Updates at status.polyfrost.org." else ""
+        if (_status.value?.affects(BACKEND_SERVICE) == true) " Updates at 89.144.42.173/veyra/dist/status." else ""
 
     private suspend fun poll() {
         runSuspendCatching { fetch() }

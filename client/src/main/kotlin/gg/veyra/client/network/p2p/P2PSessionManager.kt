@@ -114,7 +114,7 @@ object P2PSessionManager {
     private const val STALL_RESTART_READY_TIMEOUT_MS = 20_000L
     private const val EOS_SDK_PACKAGE = "gg.sona.eos"
     private const val JOIN_INVITE_PROPERTY = "veyra.joinInvite"
-    private const val STALL_UNRECOVERABLE = "Veyra multiplayer stopped responding. Restart your game, and if you see this message, please report it at https://polyfrost.org/discord."
+    private const val STALL_UNRECOVERABLE = "Veyra multiplayer stopped responding. Restart your game, and if you see this message, please report it at https://github.com/808lucasx/veyra-client/issues."
 
     data class JoinTarget(val host: EosProductUserId, val socket: EosP2PSocketId)
 

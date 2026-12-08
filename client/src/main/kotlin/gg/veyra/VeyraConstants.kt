@@ -36,5 +36,5 @@ object VeyraConstants {
     const val LOADER = "fabric"
     //?}
 
-    const val DISCORD_URL = "https://polyfrost.org/discord"
+    const val DISCORD_URL = "https://github.com/808lucasx/veyra-client/issues"
 }
