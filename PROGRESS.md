@@ -86,3 +86,10 @@ Excluded by spec: OneConfig ClickGUI/HUD/mods, social, parties, lobby, voice, wo
   - Apache: /veyra/plus/ -> 8796 (+websocket), /veyra/plus-files/ -> Garage web (unguessable UUIDv7 object names, no listing). Old veyra-api /plus routes are now unused.
 - Client: news (static/news/rss.xml), status (static/status/index.json), help links -> Veyra. Remaining Polyfrost logo icons replaced (launcher icon-logo + pixel variant, client modicons/veyra.svg).
 - DONE onboarding screenshots retaken in Veyra; jars rebuilt + live. TODO: end-to-end test needs the user to sign in with Microsoft in the launcher; EOS P2P world hosting needs an own Epic (EOS) app — not available; push needs `gh auth refresh -h github.com -s workflow`.
+
+## Status 2026-12-08 (late)
+- Accent: Veyra violet #7C3AED replaces OneConfig blue once (`VeyraAccent`, flag `veyraAccentApplied`); menu glows recoloured.
+- Store: plus-backend `is_sold()` no longer needs a storefront product, so the whole catalogue lists. Deployed to veyra-plus.
+- Host World / party voice: Polyfrost Epic credentials removed. Enabled only with Veyra's own EOS app via `veyra.eos.*` / `VEYRA_EOS_*`; all Host buttons hidden otherwise.
+- New 1.8.9 and 26.3 jars uploaded to /var/lib/veyra-api/jars; bundles resynced (sha verified).
+- Push blocked: needs `gh auth refresh -h github.com -s workflow`.
