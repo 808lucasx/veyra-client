@@ -1,0 +1,92 @@
+name: Client Mod Release
+
+# Builds the Veyra mod for every Minecraft version, turns the jars into launcher bundles
+# (one .mrpack per version + metadata.json) and attaches them to a client-v<version>
+# release. The Veyra server polls for published client releases and swaps the new bundles
+# in (backend/deploy/veyra-sync-bundles.py), after which every launcher sees the new
+# bundle version and updates the installed mod on its next check - the same flow
+# OneClient uses for its per-version bundles.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (otherwise it stays a draft the server ignores)
+        type: boolean
+        default: false
+
+concurrency:
+  group: client-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+    working-directory: client
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n -E 's/^mod\.version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' stonecutter.properties.toml | head -n1)"
+          [ -n "$VERSION" ] || { echo "::error::No mod.version in stonecutter.properties.toml"; exit 1; }
+          TAG="client-v$VERSION"
+          if gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null | grep -q false; then
+            echo "::error::$TAG is already published - bump mod.version in client/stonecutter.properties.toml first."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build every Minecraft version
+        run: ./gradlew buildAndCollect --no-daemon --stacktrace
+
+      - name: Make launcher bundles
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/bundles"
+          java tools/MakeBundles.java "build/libs/$VERSION" "$out" https://89.144.42.173/veyra
+          (cd "$out" && zip -qrX "$RUNNER_TEMP/veyra-bundles.zip" launcher)
+          (cd "$RUNNER_TEMP" && sha256sum veyra-bundles.zip > veyra-bundles.zip.sha256)
+          cat "$out/launcher/bundles/stable/metadata.json"
+
+      - name: Create or update the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --latest=false --target "$GITHUB_SHA" \
+              --title "Veyra Client Mod $VERSION" \
+              --notes "Veyra client mod $VERSION for every supported Minecraft version. Installed and updated by the Veyra launcher."
+          fi
+          gh release upload "$TAG" --clobber \
+            "$RUNNER_TEMP/veyra-bundles.zip" "$RUNNER_TEMP/veyra-bundles.zip.sha256" \
+            build/libs/"$VERSION"/veyra-*.jar
+          if [ "${{ inputs.publish }}" = "true" ]; then
+            # Never "latest": that marker belongs to launcher releases, whose latest.json the launcher reads
+            gh release edit "$TAG" --draft=false --latest=false
+          else
+            echo "Left $TAG as a draft. Publish it on GitHub (not as latest) to roll it out."
+          fi

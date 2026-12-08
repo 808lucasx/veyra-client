@@ -1,0 +1,17 @@
+[Unit]
+Description=Sync Veyra client mod bundles from GitHub releases
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=veyra-api
+Group=veyra-api
+Environment=VEYRA_DATA_DIR=/var/lib/veyra-api
+ExecStart=/usr/bin/python3 /opt/veyra-api/veyra-sync-bundles.py
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/veyra-api/dist
+MemoryMax=128M

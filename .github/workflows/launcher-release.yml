@@ -1,0 +1,293 @@
+name: Launcher Release
+
+# Same pipeline as upstream OneLauncher: version + notes from knope/CHANGELOG.md,
+# installers built per platform with cargo-packager, updater artifacts signed with the
+# release minisign key, and a latest.json + changelog.json the launcher reads from
+# releases/latest. Vendor code signing (SignPath, Apple notarization) is not set up.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (otherwise it stays a draft that no launcher sees)
+        type: boolean
+        default: false
+
+concurrency:
+  group: launcher-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+    working-directory: launcher
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          restore-cache: false
+
+      - name: Install Knope
+        uses: ./.github/actions/install-cargo-tool
+        with:
+          tool: knope
+          version: 0.23.0
+
+      - name: Consume changesets
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          read_version() {
+            sed -n -E '/^\[workspace\.package\]/,/^\[/ s/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' Cargo.toml | head -n1
+          }
+
+          # Change files (knope document-change) bump the version and write CHANGELOG.md;
+          # without any, the current version is released as-is.
+          RELEASED=0
+          if compgen -G ".changeset/*.md" > /dev/null; then
+            knope prepare-release
+            cargo update --workspace --offline || cargo update --workspace
+            RELEASED=1
+          fi
+
+          VERSION="$(read_version)"
+          [ -n "$VERSION" ] || { echo "::error::No version in [workspace.package]"; exit 1; }
+          TAG="launcher-v$VERSION"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG already exists - bump the version or add a change file first."
+            exit 1
+          fi
+          RELEASE_EXISTS=0
+          IS_DRAFT=""
+          if IS_DRAFT="$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null)"; then
+            RELEASE_EXISTS=1
+          fi
+          if [ "$RELEASE_EXISTS" = "1" ] && [ "$IS_DRAFT" != "true" ]; then
+            echo "::error::Release $TAG is already published."
+            exit 1
+          fi
+
+          if [ "$RELEASED" = "1" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A Cargo.toml Cargo.lock .changeset CHANGELOG.md
+            git commit -m "chore: release launcher $VERSION"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          SHA="$(git rev-parse HEAD)"
+
+          if [ "$RELEASE_EXISTS" = "1" ]; then
+            gh release edit "$TAG" --target "$SHA"
+          else
+            # The body is what the launcher's changelog page shows
+            awk -v heading="## $VERSION " '/^## /{p = index($0, heading) == 1; next} p' CHANGELOG.md > notes.md || true
+            grep -q '[^[:space:]]' notes.md || { echo "::error::No CHANGELOG.md entry for $VERSION."; exit 1; }
+            gh release create "$TAG" --draft --target "$SHA" --title "Veyra Client Launcher $VERSION" --notes-file notes.md
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: prepare
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            target: ''
+            os_key: windows
+            arch: x86_64
+            formats: nsis
+          - platform: ubuntu-22.04
+            target: ''
+            os_key: linux
+            arch: x86_64
+            formats: deb,appimage
+          - platform: macos-latest
+            target: aarch64-apple-darwin
+            os_key: darwin
+            arch: aarch64
+            formats: app,dmg
+          - platform: macos-latest
+            target: x86_64-apple-darwin
+            os_key: darwin
+            arch: x86_64
+            formats: app,dmg
+            macos_deployment_target: '10.14'
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: (macOS) Pin deployment target
+        if: matrix.macos_deployment_target != ''
+        run: echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.macos_deployment_target }}" >> "$GITHUB_ENV"
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          target: ${{ matrix.target }}
+          save-cache: true
+
+      - name: (Linux) Install system dependencies
+        if: matrix.os_key == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config clang python3 \
+            libfontconfig-dev libfreetype-dev \
+            libgl1-mesa-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libdbus-1-dev \
+            libfuse2
+
+      - name: Build release binary
+        env:
+          MSA: ${{ secrets.VEYRA_MSA_CLIENT_ID }}
+          CURSEFORGE: ${{ secrets.VEYRA_CURSEFORGE_API_KEY }}
+          DISCORD: ${{ secrets.VEYRA_DISCORD_CLIENT_ID }}
+          SENTRY: ${{ secrets.VEYRA_SENTRY_DSN }}
+        run: |
+          # Only export keys that are configured: an empty variable would still count as set
+          [ -n "$MSA" ] && export VEYRA_MSA_CLIENT_ID="$MSA" || echo "::warning::VEYRA_MSA_CLIENT_ID secret not set - Microsoft sign-in will be disabled in this build"
+          [ -n "$CURSEFORGE" ] && export VEYRA_CURSEFORGE_API_KEY="$CURSEFORGE"
+          [ -n "$DISCORD" ] && export VEYRA_DISCORD_CLIENT_ID="$DISCORD"
+          [ -n "$SENTRY" ] && export VEYRA_SENTRY_DSN="$SENTRY"
+          cargo build --release --bin veyra_app ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }}
+
+      - name: (Windows) Stage app-local VC++ runtime
+        if: matrix.os_key == 'windows'
+        run: python distribution/windows/bundle-crt.py --arch x64
+
+      - name: (macOS) Compile app icon catalog
+        if: matrix.os_key == 'darwin'
+        run: |
+          set -euo pipefail
+          out="packages/veyra_app/icons/generated"
+          mkdir -p "$out"
+          xcrun actool packages/veyra_app/icons/Veyra.icon \
+            --compile "$out" --app-icon Veyra \
+            --output-partial-info-plist "$out/partial.plist" \
+            --platform macosx --minimum-deployment-target 26.0 \
+            --errors --warnings --notices
+          rm -f "$out/Veyra.icns"
+          test -f "$out/Assets.car" || { echo "::error::actool produced no Assets.car"; exit 1; }
+
+      - name: (Windows/Linux) Drop the macOS-only icon catalog resource
+        if: matrix.os_key != 'darwin'
+        run: sed -i.bak '/icons\/generated\/Assets.car/d' packages/veyra_app/Cargo.toml && rm -f packages/veyra_app/Cargo.toml.bak
+
+      - name: (Linux) Pre-seed AppRun with executable mode
+        if: matrix.os_key == 'linux'
+        run: |
+          dir="$HOME/.cache/.cargo-packager/AppImage"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/AppRun-x86_64" https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 755 "$dir/AppRun-x86_64"
+
+      - name: Install cargo-packager
+        uses: ./.github/actions/install-cargo-tool
+        with:
+          tool: cargo-packager
+          version: 0.11.8
+
+      - name: Package
+        env:
+          CI: 'true'
+          CARGO_PACKAGER_SIGN_PRIVATE_KEY: ${{ secrets.CARGO_PACKAGER_SIGN_PRIVATE_KEY }}
+          CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD: ${{ secrets.CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD }}
+        run: cargo packager --release --formats ${{ matrix.formats }} ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }} --verbose
+
+      - name: Upload installers and build manifest fragment
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          OUT_DIR: ${{ matrix.target != '' && format('target/{0}/release', matrix.target) || 'target/release' }}
+          OS_KEY: ${{ matrix.os_key }}
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: bash ../.github/scripts/upload-release-assets.sh
+
+      - name: Upload manifest fragment
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: manifest-${{ matrix.os_key }}-${{ matrix.arch }}
+          path: launcher/fragments/*.json
+          overwrite: true
+
+  manifest:
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Download all manifest fragments
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: manifest-*
+          path: fragments
+          merge-multiple: true
+
+      - name: Assemble latest.json
+        run: |
+          python3 - <<'PY'
+          import json, glob, os, datetime
+          platforms = {}
+          for path in glob.glob("fragments/*.json"):
+              with open(path) as f:
+                  platforms.update(json.load(f))
+          manifest = {
+              "version": os.environ["VERSION"],
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": platforms,
+          }
+          with open("latest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Build changelog.json from launcher release notes
+        run: |
+          # Published launcher releases plus the one being made; client mod releases are skipped
+          gh api "repos/$GH_REPO/releases?per_page=50" --jq "[.[]
+            | select((.tag_name | startswith(\"launcher-v\")) and ((.draft | not) or .tag_name == \"$TAG\"))
+            | {version: (.tag_name | ltrimstr(\"launcher-v\")), body: .body}]" > changelog.json
+          jq -r '.[].version' changelog.json
+
+      - name: Upload manifests and publish
+        run: |
+          gh release upload "$TAG" latest.json changelog.json --clobber
+          if [ "${{ inputs.publish }}" = "true" ]; then
+            gh release edit "$TAG" --draft=false --latest
+          else
+            echo "Left $TAG as a draft. Publish it on GitHub (mark as latest) to ship the update."
+          fi

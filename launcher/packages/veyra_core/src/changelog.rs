@@ -4,7 +4,7 @@ use veyra_net::RequestClient;
 use veyra_net::{EtagPolicy, fetch_cached};
 
 const CHANGELOG_URL: &str =
-    concat!("https://89.144.42.173/veyra/dist", "/launcher/updates/changelog.json");
+    "https://github.com/808lucasx/veyra-client/releases/latest/download/changelog.json";
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct ChangelogEntry {

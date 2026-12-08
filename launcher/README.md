@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src=".github/media/RepoBanner.png" alt="Repository Banner" />
-
 # OneClient  |  OneLauncher
 The monorepo containing the code for OneLauncher, OneClient, and their core backend.
 

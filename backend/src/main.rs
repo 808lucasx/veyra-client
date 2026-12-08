@@ -3,6 +3,7 @@
 //! Responsibilities (kept in one process on purpose):
 //! - `/meta/**`   loader metadata generated from the public Fabric/Ornithe metas ([`meta`]).
 //! - `/dist/**`   static distribution: cosmetics assets, bundles, client jars, update manifests.
+//!                Released client bundles synced into `<data>/dist` take precedence over `static/`.
 //! - `/v1/auth/*` Minecraft-ownership login through Mojang's session server ([`auth`]).
 //! - `/v1/...`    cosmetics catalog and equipment sync; every cosmetic is free ([`cosmetics`]).
 
@@ -110,7 +111,11 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/me/cosmetics", get(cosmetics::my_equipped).put(cosmetics::set_equipped))
         .layer(axum::middleware::from_fn_with_state(state.clone(), ratelimit::layer))
         .nest_service("/meta", ServeDir::new(state.config.data_dir.join("meta")))
-        .nest_service("/dist", ServeDir::new(&state.config.static_dir))
+        .nest_service(
+            "/dist",
+            ServeDir::new(state.config.data_dir.join("dist"))
+                .fallback(ServeDir::new(&state.config.static_dir)),
+        )
         .with_state(state.clone());
 
     let listener = tokio::net::TcpListener::bind(state.config.bind).await?;

@@ -4933,7 +4933,7 @@ checksum = "2f3a9f18d041e6d0e102a0a46750538147e5e8992d3b4873aaafee2520b00ce3"
 
 [[package]]
 name = "polyio"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "astral-tokio-tar",
  "async-compression",
@@ -7428,7 +7428,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "veyra_app"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -7484,7 +7484,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_auth"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -7507,7 +7507,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_cluster"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "bytes 1.12.1",
  "chrono",
@@ -7531,7 +7531,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_common"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "directories",
  "interfrost",
@@ -7544,7 +7544,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_content"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "async_zip",
@@ -7572,7 +7572,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_core"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "async-compression",
  "async-tempfile",
@@ -7635,7 +7635,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_db"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "async-tempfile",
  "chrono",
@@ -7650,7 +7650,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_discord"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "discord-rich-presence",
@@ -7661,7 +7661,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_events"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "thiserror 2.0.21",
  "tokio",
@@ -7671,7 +7671,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_java"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "astral-tokio-tar",
  "async-tempfile",
@@ -7696,7 +7696,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_macro"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7705,7 +7705,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_mc"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -7727,7 +7727,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_net"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -7749,7 +7749,7 @@ dependencies = [
 
 [[package]]
 name = "veyra_services"
-version = "2.14.1"
+version = "0.1.0"
 dependencies = [
  "reqwest 0.13.5",
  "serde",

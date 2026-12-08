@@ -15,4 +15,5 @@
   2. Run `cargo build --release --locked -j 2` with `CARGO_TARGET_DIR=/opt/veyra-build/target`.
   3. `install` the binary to `/opt/veyra-api/` and copy `static/` there.
   4. `systemctl restart veyra-api`.
+- **Client bundle sync:** `veyra-sync-bundles.{service,timer}` and `/opt/veyra-api/veyra-sync-bundles.py` (from `backend/deploy/`). See `docs/RELEASING.md`.
 - The launcher's dev target dir is large (~7 GB). Keep it as a cache, and avoid `--all-targets` test builds unless needed.

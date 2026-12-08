@@ -1,9 +1,9 @@
 pub const WINDOW_APP_ID: &str = "veyra_app";
 pub const WINDOW_TITLE: &str = veyra_common::constants::PRODUCT_NAME;
 
-/// Minisign public key for signed Veyra releases, supplied at build time.
-/// Builds without it never self-update.
-pub const UPDATER_PUBKEY: Option<&str> = option_env!("VEYRA_UPDATER_PUBKEY");
+/// Minisign public key of the Veyra release key; the private half lives only in the
+/// repository's Actions secrets. Every self-update must be signed with it.
+pub const UPDATER_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE2NDhERTc0RjdEMDcxRDcKUldUWGNkRDNkTjVJRnJ2eExQWUhzWkM5bWlNUTMrY3JMWmlBRzhMaXlhSU5WVWZnTVc2NkRScWMK";
 pub const UPDATER_ENDPOINT: &str =
-    concat!("https://89.144.42.173/veyra/dist", "/launcher/updates/latest.json");
-pub const RELEASES_URL: &str = "https://89.144.42.173/veyra/dist/launcher/updates/";
+    "https://github.com/808lucasx/veyra-client/releases/latest/download/latest.json";
+pub const RELEASES_URL: &str = "https://github.com/808lucasx/veyra-client/releases/latest";

@@ -38,8 +38,9 @@ runs:
         save-if: ${{ inputs.save-cache }}
         shared-key: ${{ inputs.cache-namespace }}${{ inputs.target && format('-{0}', inputs.target) || '' }}
         # Bump to abandon existing caches: an exact key hit is never re-saved, so a
-        # bad cache sticks. Keep in sync with prune-caches in oneclient_nightly.yml.
+        # bad cache sticks.
         prefix-key: v1-rust
+        workspaces: launcher -> target
         # Must stay false: it also saves on *cancelled* runs, which pins a partial
         # cache under the exact key.
         cache-on-failure: false

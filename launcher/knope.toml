@@ -12,8 +12,8 @@ change_templates = [
 ]
 
 [github]
-owner = "Polyfrost"
-repo = "OneLauncher"
+owner = "808lucasx"
+repo = "veyra-client"
 
 [[workflows]]
 name = "prepare-release"
