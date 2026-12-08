@@ -4,7 +4,7 @@ use freya::engine::prelude::{Paint, SkData, SkImage, raster_n32_premul};
 use freya::prelude::*;
 
 use crate::hooks::use_player_skin;
-use crate::theme::{colors, rounded};
+use crate::theme::rounded;
 
 const AVATAR_SIZE: f32 = 32.;
 const FACE: f32 = 8.;
@@ -34,6 +34,10 @@ impl Avatar {
         self
     }
 
+    pub fn radius(mut self, radius: f32) -> Self {
+        self.radius = Some(radius);
+        self
+    }
 }
 
 impl LayoutExt for Avatar {
@@ -46,7 +50,7 @@ impl ContainerSizeExt for Avatar {}
 
 impl Component for Avatar {
     fn render(&self) -> impl IntoElement {
-        let skin_bytes = use_player_skin(self.uuid.clone()).unwrap_or_default();
+        let (skin_bytes, _is_slim) = use_player_skin(self.uuid.clone());
 
         let scale_factor = *Platform::get().current_window().scale_factor.read() as f32;
         let texel = texel_px(self.size, scale_factor);
@@ -75,7 +79,6 @@ impl Component for Avatar {
             .width(Size::px(self.size))
             .height(Size::px(self.size))
             .corner_radius(radius)
-            .background(colors::component_bg())
             .on_sized(move |e: Event<SizedEventData>| {
                 let snap = |at: f32| {
                     let physical = (at + inset) * scale_or_one(scale_factor);

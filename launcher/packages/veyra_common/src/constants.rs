@@ -43,6 +43,10 @@ pub const SKYCLIENT_BASE_URL: &str =
 pub const META_URL_BASE: &str = veyra_api!("/dist");
 pub const TOS_URL: &str = veyra_api!("/dist/legal/terms.html");
 pub const PRIVACY_URL: &str = veyra_api!("/dist/legal/privacy.html");
+/// PolyPlus-compatible account, cosmetics and social services.
+pub const PLUS_BACKEND_URL: &str = veyra_api!("/plus");
+/// Where "get help" links go; Veyra has no Discord server, so this is the issue tracker.
+pub const DISCORD_URL: &str = "https://github.com/808lucasx/veyra-client/issues";
 /// Public crash-signature database (GPL-3.0, community maintained on GitHub).
 pub const CRASH_DATA_URL: &str =
     "https://raw.githubusercontent.com/Polyfrost/CrashData/refs/heads/main/crashes.json";

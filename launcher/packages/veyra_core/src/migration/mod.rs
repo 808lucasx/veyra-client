@@ -1,4 +1,5 @@
 pub mod launchers;
+pub mod veyra_v1;
 pub mod vanilla;
 
 use std::path::PathBuf;
@@ -10,21 +11,24 @@ use veyra_common::domain::GameLoader;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MigrationSource {
+    OneClientV1,
     Vanilla,
 }
 
 impl MigrationSource {
     pub const ALL: &'static [MigrationSource] =
-        &[MigrationSource::Vanilla];
+        &[MigrationSource::OneClientV1, MigrationSource::Vanilla];
 
     pub fn id(self) -> &'static str {
         match self {
+            MigrationSource::OneClientV1 => "veyra_v1",
             MigrationSource::Vanilla => "vanilla",
         }
     }
 
     pub fn display_name(self) -> &'static str {
         match self {
+            MigrationSource::OneClientV1 => "OneClient",
             MigrationSource::Vanilla => "Minecraft",
         }
     }
@@ -84,6 +88,7 @@ pub enum ImportTarget {
 pub async fn detect() -> LauncherResult<Option<MigrationDetection>> {
     for source in MigrationSource::ALL.iter().copied() {
         let detection = match source {
+            MigrationSource::OneClientV1 => veyra_v1::detect().await?,
             MigrationSource::Vanilla => vanilla::detect().await?,
         };
 
@@ -104,6 +109,9 @@ pub async fn import_game_dir(
     target: ImportTarget,
 ) -> LauncherResult<()> {
     match source {
+        MigrationSource::OneClientV1 => {
+            veyra_v1::import_game_dir(state, folder_name, target).await
+        }
         MigrationSource::Vanilla => vanilla::import_game_dir(state, target).await,
     }
 }

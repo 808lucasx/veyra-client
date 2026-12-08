@@ -3,6 +3,10 @@
 //! Always `spawn_global` never `spawn` Freya's `spawn` cancels the task when
 //! the calling component unmounts this work is app-scoped not component-scoped
 
+mod cloud_sync;
+pub use cloud_sync::{
+    CloudSignal, cloud_engine, cloud_sync_signal, forget_deleted_cluster, load_sync_left_out,
+};
 mod external_import;
 pub use external_import::{AlternativePick, ExternalImportJob};
 mod modpacks;
@@ -11,8 +15,11 @@ pub(crate) use crate::utils::listed;
 pub(crate) use modpacks::modpack_job_in_shared_dir;
 pub use modpacks::{modpack_job_running, remember_reviewed_pack};
 mod release_migration;
-mod export;
-pub use export::{exporting, load_embedded_files, load_setting_files};
+mod share;
+pub use share::{
+    add_collaborator, exporting, load_collaborators, load_embedded_files, load_is_shared,
+    load_owner_check, load_setting_files, measure_share, remove_collaborator,
+};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -133,6 +140,8 @@ pub enum PumpSignal {
     Reconcile,
     PauseToasts,
     ResumeToasts,
+    Chat(super::chat::ChatJob),
+    JoinInvite(i32),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -423,6 +432,13 @@ impl Actions {
 
     pub fn decline_tos(&self) {
         veyra_common::consent::decline();
+        crate::view::chat::close_chat_window();
+        {
+            let mut guard = self.station.clone().write_channel(AppChannel::Social);
+            guard.social_open = false;
+            guard.social_popped_notice = false;
+        }
+
         if self
             .mutate_settings(|settings| {
                 settings.declined_tos = true;
@@ -828,6 +844,43 @@ impl Actions {
             .control_center_open = false;
     }
 
+    pub fn toggle_social(&self) {
+        let open = self.station.peek().social_open;
+        let mut guard = self.station.clone().write_channel(AppChannel::Social);
+        guard.social_open = !open;
+        guard.social_popped_notice = false;
+    }
+
+    pub fn close_social(&self) {
+        self.station
+            .clone()
+            .write_channel(AppChannel::Social)
+            .social_open = false;
+    }
+
+    pub fn pop_out_social(&self) {
+        {
+            let mut guard = self.station.clone().write_channel(AppChannel::Social);
+            guard.social_open = false;
+            guard.social_popped_notice = true;
+        }
+        crate::view::chat::open_chat_window();
+    }
+
+    pub fn dock_social(&self) {
+        crate::view::chat::close_chat_window();
+        let mut guard = self.station.clone().write_channel(AppChannel::Social);
+        guard.social_open = true;
+        guard.social_popped_notice = false;
+    }
+
+    pub fn dismiss_social_notice(&self) {
+        self.station
+            .clone()
+            .write_channel(AppChannel::Social)
+            .social_popped_notice = false;
+    }
+
     pub fn close_notification_center(&self) {
         self.with_engine(|state| state.center_open = false);
     }
@@ -835,6 +888,12 @@ impl Actions {
     pub fn clear_notification_inbox(&self) {
         self.with_engine(|state| {
             state.notifications.clear_inbox(&mut state.inbox);
+        });
+    }
+
+    pub fn clear_chat_notices(&self) {
+        self.with_engine(|state| {
+            state.notifications.clear_chat_notices(&mut state.inbox);
         });
     }
 
@@ -1132,6 +1191,13 @@ impl Actions {
 
     pub fn launch_cluster(&self, cluster_id: ClusterId) {
         self.launch_with(cluster_id, None);
+    }
+
+    pub fn launch_cluster_for_invite(&self, cluster_id: ClusterId, invite_id: i32) {
+        self.launch_with(
+            cluster_id,
+            Some(crate::invite_join::join_jvm_arg(invite_id)),
+        );
     }
 
     fn launch_with(&self, cluster_id: ClusterId, extra_jvm_arg: Option<String>) {
@@ -2934,6 +3000,8 @@ async fn launch(actions: &Actions, cluster_id: ClusterId, extra_jvm_arg: Option<
 
     crate::microsoft_java::offer_for_pinned_cluster(actions, cluster_id).await;
 
+    let _cloud_hold = actions.sync_before_launch(&state, cluster_id).await;
+    actions.share_update_before_launch(&state, cluster_id).await;
 
     let content = state.services.content();
     tokio::spawn(async move {

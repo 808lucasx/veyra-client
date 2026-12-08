@@ -1,5 +1,6 @@
 mod actions;
 mod active_cluster;
+mod chat;
 mod debounce;
 mod hold_countdown;
 mod overlay_claims;
@@ -9,6 +10,12 @@ mod selection;
 mod shortcut_actions;
 mod sync_actions;
 mod view_state;
+
+pub use chat::{
+    ChatJob, chat_draft, load_conversations, load_invite_games, load_roster, load_self_status,
+    mark_read as mark_chat_read, notify_chat, player_name, resync_chat, save_chat_draft,
+    start_invite_join,
+};
 
 pub use debounce::use_debounced;
 pub use hold_countdown::use_hold_countdown;
@@ -41,11 +48,16 @@ pub use actions::{
     PumpSignal, exporting,
     modpack_job_running, update_check_running,
 };
-pub use actions::{load_embedded_files, load_setting_files};
+pub use actions::{
+    CloudSignal, add_collaborator, cloud_engine, cloud_sync_signal, forget_deleted_cluster,
+    load_collaborators, load_embedded_files, load_is_shared, load_owner_check, load_setting_files,
+    load_sync_left_out, measure_share, remove_collaborator,
+};
 pub use queries::ALL_VERSIONS;
 pub use queries::PackageUpdatesQuery;
 pub(crate) use queries::{take_bundles, turn_on_bundles};
 pub(crate) use queries::use_folder_watch;
+pub use queries::wardrobe;
 pub use queries::{
     AddOfflineAccountKeys, AvailableBundlesQuery, BROWSE_PAGE_SIZE, BeginMicrosoftLoginMutation,
     CachedImageQuery, CancelMicrosoftLoginKeys, CancelMicrosoftLoginMutation, ClusterAction,
@@ -112,6 +124,7 @@ pub use queries::{
     import_screening, use_import_screening, use_modpack_header,
 };
 
+use crate::chat::{ChatInbox, ChatRoster, ChatThread};
 use crate::notifications::NotificationSnapshot;
 use crate::state::{
     AppChannel, AppState, GameState, InstallState, LauncherInit, LoginProgress,
@@ -195,12 +208,126 @@ pub fn use_control_center_open() -> bool {
         .control_center_open
 }
 
+pub fn use_cloud_sync() -> crate::state::CloudSyncState {
+    use_radio(AppChannel::CloudSync).read().cloud_sync.clone()
+}
+
+pub fn use_share_progress(cluster_id: i64) -> Option<crate::state::ShareProgress> {
+    use_radio(AppChannel::Share)
+        .read()
+        .shares
+        .get(&cluster_id)
+        .cloned()
+}
+
+pub fn use_chat_allowed() -> bool {
+    let settings = use_radio(AppChannel::Settings);
+    crate::chat::chat_allowed(
+        &settings.read().settings.settings,
+        veyra_common::consent::declined(),
+    )
+}
+
+pub fn use_social_open() -> bool {
+    use_radio(AppChannel::Social).read().social_open
+}
+
+pub fn use_social_tab() -> crate::state::SocialTab {
+    use_radio(AppChannel::Social).read().social_tab
+}
+
+pub fn use_social_popped_notice() -> bool {
+    use_radio(AppChannel::Social).read().social_popped_notice
+}
+
 pub fn use_game_snapshot() -> GameState {
     use_radio(AppChannel::Game).read().game.clone()
 }
 
 pub fn use_installs_snapshot() -> InstallState {
     use_radio(AppChannel::Installs).read().installs.clone()
+}
+
+pub fn use_chat_inbox() -> ChatInbox {
+    use_radio(AppChannel::Chat).read().chat.inbox()
+}
+
+pub fn use_chat_roster() -> ChatRoster {
+    use_radio(AppChannel::ChatRoster).read().chat.roster()
+}
+
+pub fn use_chat_thread(group_id: i32) -> ChatThread {
+    use_radio(AppChannel::Chat).read().chat.thread(group_id)
+}
+
+pub fn use_chat_unread() -> bool {
+    let roster = use_radio(AppChannel::ChatRoster);
+    let chat = use_radio(AppChannel::Chat);
+    let incoming = roster.read().chat.has_incoming_requests();
+    incoming || chat.read().chat.has_unread()
+}
+
+pub fn use_player_online(player: uuid::Uuid) -> bool {
+    let presence = use_radio(AppChannel::ChatPresence);
+    let roster = use_radio(AppChannel::ChatRoster);
+    let _ = roster.read();
+    presence.read().chat.is_online(player)
+}
+
+pub fn use_chat_online_set(players: Vec<uuid::Uuid>) -> std::collections::HashSet<uuid::Uuid> {
+    let presence = use_radio(AppChannel::ChatPresence);
+    let roster = use_radio(AppChannel::ChatRoster);
+    let _ = roster.read();
+    let state = presence.read();
+    players
+        .into_iter()
+        .filter(|player| state.chat.is_online(*player))
+        .collect()
+}
+
+pub fn use_chat_online_count(members: &[uuid::Uuid]) -> usize {
+    let presence = use_radio(AppChannel::ChatPresence);
+    let roster = use_radio(AppChannel::ChatRoster);
+    let chat = use_radio(AppChannel::Chat);
+    let _ = roster.read();
+    let _ = presence.read();
+    chat.read().chat.online_count(members)
+}
+
+pub fn use_invite_join() -> Option<crate::state::InviteJoinPrompt> {
+    use_radio(AppChannel::Social).read().invite_join.clone()
+}
+
+pub fn use_special_cooldown(group_id: i32) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    let radio = use_radio(AppChannel::Chat);
+    let state = radio.read();
+    let chat = &state.chat;
+    chat.special_cooldown
+        .filter(|_| chat.special_group == Some(group_id))
+}
+
+pub fn use_chat_invite_game(invite_id: i32) -> Option<crate::chat::InviteGame> {
+    use_radio(AppChannel::Chat)
+        .read()
+        .chat
+        .invite_game(invite_id)
+        .cloned()
+}
+
+pub fn use_chat_invites() -> Vec<crate::chat::ChatInvite> {
+    use_radio(AppChannel::Chat).read().chat.invites()
+}
+
+pub fn use_chat_friend_request() -> crate::chat::FriendRequestStatus {
+    use_radio(AppChannel::Chat)
+        .read()
+        .chat
+        .friend_request
+        .clone()
+}
+
+pub fn use_chat_self_status() -> veyra_polyplus::PlayerStatus {
+    use_radio(AppChannel::Chat).read().chat.self_status
 }
 
 pub fn use_storage_scan_progress() -> Option<StorageScanProgress> {
@@ -214,6 +341,13 @@ pub fn use_pending_launch() -> Option<String> {
     use_radio(AppChannel::PendingLaunch)
         .read()
         .pending_launch
+        .clone()
+}
+
+pub fn use_pending_share() -> Option<String> {
+    use_radio(AppChannel::PendingLaunch)
+        .read()
+        .pending_share
         .clone()
 }
 

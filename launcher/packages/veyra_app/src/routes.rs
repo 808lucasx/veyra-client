@@ -134,6 +134,7 @@ pub enum Route {
                 #[route("/app/settings/changelog")]
                 SettingsChangelog {},
                 // #[route("/app/settings/feedback")]
+                // SettingsFeedback {},
             #[end_layout]
         #[end_layout]
 
@@ -187,6 +188,7 @@ impl Route {
             Route::SettingsLanguage { .. } => t("oneclient.routes.settings_language"),
             Route::SettingsDeveloper { .. } => t("oneclient.routes.settings_developer"),
             Route::SettingsChangelog { .. } => t("oneclient.routes.settings_changelog"),
+            // Route::SettingsFeedback { .. } => "Feedback".to_string(),
             Route::NotFound { .. } => t("oneclient.routes.not_found"),
         };
         title.to_string()

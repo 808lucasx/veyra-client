@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::{section_header, settings_page};
 use crate::Route;
 use crate::components::{
-    Avatar, Button, Icon, IconType, MicrosoftLogin, OverlayPopup, TextInput,
+    Avatar, Button, Icon, IconType, MicrosoftLogin, OverlayPopup, PlayerModel, TextInput,
     use_microsoft_login,
 };
 use crate::hooks::{
@@ -260,7 +260,11 @@ fn model_frame(id: Option<Uuid>) -> impl IntoElement {
                 .background(colors::component_bg())
                 .border(border_all_color(1., colors::component_border()))
                 .child(match id {
-                    Some(id) => Avatar::new(id.to_string()).size(96.).into_element(),
+                    Some(id) => PlayerModel::new(id)
+                        .yaw(-0.5)
+                        .width(Size::fill())
+                        .height(Size::fill())
+                        .into_element(),
                     None => Icon::new(IconType::Users01)
                         .size(28.)
                         .color(colors::fg_secondary())

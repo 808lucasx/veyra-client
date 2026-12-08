@@ -484,6 +484,10 @@ pub(crate) fn run_action(
             crate::platform::open_url(url);
         }
         NotificationActionKind::OpenUrl(url) => confirm_link.set(Some(url.clone())),
+        NotificationActionKind::OpenChat(group_id) => {
+            dispatch.close_notification_center();
+            dispatch.show_chat(*group_id);
+        }
     }
 }
 

@@ -34,10 +34,11 @@ veyra_events.workspace = true
 veyra_java.workspace = true
 veyra_mc.workspace = true
 veyra_net.workspace = true
-veyra_services.workspace = true
+veyra_polyplus.workspace = true
 polyio.workspace = true
 
 # logging
+tracing-futures.workspace = true
 tracing-subscriber.workspace = true
 tracing.workspace = true
 
@@ -49,11 +50,13 @@ sqlx.workspace = true
 
 # async
 async-compression.workspace = true
+async-stream.workspace = true
 async-tempfile.workspace = true
 async-trait.workspace = true
 async_zip.workspace = true
 futures-lite.workspace = true
 futures-util = {workspace = true, features = ["std", "sink"]}
+reqwest-websocket.workspace = true
 reqwest.workspace = true
 tokio-stream.workspace = true
 tokio-util.workspace = true

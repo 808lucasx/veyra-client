@@ -80,7 +80,7 @@ impl LauncherState {
 
         veyra_common::consent::init(settings.declined_tos);
         let net_config = crate::settings::net_config(&settings);
-        veyra_services::set_base_url(Some(&net_config.veyra_api_url));
+        veyra_polyplus::set_base_url(&net_config.plus_api_url);
         services.requester.set_config(net_config);
         let auth =
             Arc::new(AuthService::load(services.requester.clone(), services.events.clone()).await?);

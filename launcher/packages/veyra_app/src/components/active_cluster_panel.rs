@@ -2,7 +2,7 @@ use freya::animation::*;
 use freya::prelude::*;
 use freya::router::RouterContext;
 
-use crate::components::{Button, Icon, IconType};
+use crate::components::{Button, Icon, IconType, LobbyHeroChip};
 use veyra_common::parse_mc_version;
 use veyra_core::clusters::ClusterKind;
 
@@ -73,14 +73,15 @@ impl Component for ActiveClusterPanel {
                         .text(t("oneclient.components.active_cluster_panel.empty"))
                         .font_size(text_size(24.))
                         .color(colors::on_art_secondary()),
-                );
+                )
+                .child(LobbyHeroChip);
         };
 
         let version = cluster.default_name();
         let (title, subtitle) = if cluster.user_created && cluster.kind != ClusterKind::OneClient {
             (cluster.name.clone(), version)
         } else {
-            let mut parts = vec!["Veyra Client".to_string()];
+            let mut parts = vec!["Veyra".to_string()];
             let title = if cluster.has_own_name() {
                 parts.push(version);
                 cluster.name.clone()
@@ -132,6 +133,7 @@ impl Component for ActiveClusterPanel {
                     ))
                     .child(cluster_settings_button(cluster_id)),
             )
+            .child(LobbyHeroChip)
     }
 }
 

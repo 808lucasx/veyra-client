@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::i18n::{t, tf};
 
+const SIGN_OUT_LEAVE_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 fn login_page_copy() -> LoginPageCopy {
     LoginPageCopy {
@@ -271,8 +272,26 @@ impl MutationCapability for AddOfflineAccountMutation {
     }
 }
 
-async fn forget_veyra_session(id: Uuid) {
-    veyra_services::forget(id).await;
+async fn leave_party_before_sign_out(auth: std::sync::Arc<veyra_auth::AuthService>, id: Uuid) {
+    let left = crate::launcher::off_ui(async move {
+        tokio::time::timeout(SIGN_OUT_LEAVE_LIMIT, async {
+            let account = auth
+                .account_for_launch(id)
+                .await
+                .map_err(|err| err.to_string())?;
+            veyra_polyplus::party::leave_for_sign_out(&account)
+                .await
+                .map_err(|err| err.to_string())
+        })
+        .await
+        .map_err(|_| "timed out".to_string())
+        .and_then(|left| left)
+    })
+    .await;
+
+    if let Err(err) = left {
+        tracing::warn!(%id, "could not leave the party before signing out: {err}");
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -290,7 +309,7 @@ impl MutationCapability for RemoveAccountMutation {
 
     async fn run(&self, keys: &Self::Keys) -> Result<Self::Ok, Self::Err> {
         let state = crate::launcher::state()?;
-        forget_veyra_session(keys.id).await;
+        leave_party_before_sign_out(state.auth.clone(), keys.id).await;
         Ok(state.auth.remove_account(keys.id).await?)
     }
 

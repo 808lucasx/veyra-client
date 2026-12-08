@@ -7,7 +7,7 @@ pub struct NetConfig {
     pub metadata_api_url: String,
     /// Never has a trailing slash
     pub meta_url_base: String,
-    pub veyra_api_url: String,
+    pub plus_api_url: String,
     /// Pulls bundles from DataStorageV2's nightly channel instead of stable
     pub nightly_bundles: bool,
 }
@@ -19,7 +19,7 @@ impl Default for NetConfig {
             modrinth_api_key: None,
             metadata_api_url: constants::METADATA_API_URL.to_string(),
             meta_url_base: constants::META_URL_BASE.to_string(),
-            veyra_api_url: constants::VEYRA_API_URL.to_string(),
+            plus_api_url: constants::PLUS_BACKEND_URL.to_string(),
             nightly_bundles: false,
         }
     }
@@ -35,7 +35,7 @@ impl NetConfig {
         modrinth_api_key: Option<&str>,
         metadata_api_url: Option<&str>,
         meta_url_base: Option<&str>,
-        veyra_api_url: Option<&str>,
+        plus_api_url: Option<&str>,
     ) -> Self {
         if let Some(value) = non_empty(curseforge_api_key) {
             self.curseforge_api_key = value;
@@ -48,10 +48,10 @@ impl NetConfig {
             self.meta_url_base = value;
         }
         self.meta_url_base = self.meta_url_base.trim_end_matches('/').to_string();
-        if let Some(value) = non_empty(veyra_api_url) {
-            self.veyra_api_url = value;
+        if let Some(value) = non_empty(plus_api_url) {
+            self.plus_api_url = value;
         }
-        self.veyra_api_url = self.veyra_api_url.trim_end_matches('/').to_string();
+        self.plus_api_url = self.plus_api_url.trim_end_matches('/').to_string();
         self
     }
 
@@ -75,7 +75,7 @@ impl NetConfig {
 		[
 			self.metadata_api_url.as_str(),
 			self.meta_url_base.as_str(),
-			self.veyra_api_url.as_str(),
+			self.plus_api_url.as_str(),
 		]
 			.into_iter()
 			.filter_map(|base| base.parse::<reqwest::Url>().ok())
@@ -103,7 +103,7 @@ mod tests {
         assert_eq!(config.curseforge_api_key, constants::CURSEFORGE_API_KEY);
         assert_eq!(config.modrinth_api_key, None);
         assert_eq!(config.metadata_api_url, constants::METADATA_API_URL);
-        assert_eq!(config.veyra_api_url, constants::VEYRA_API_URL);
+        assert_eq!(config.plus_api_url, constants::PLUS_BACKEND_URL);
     }
 
     #[test]
@@ -147,7 +147,7 @@ mod tests {
             Some("https://plus-staging.example.test/"),
         );
 
-        assert_eq!(config.veyra_api_url, "https://plus-staging.example.test");
+        assert_eq!(config.plus_api_url, "https://plus-staging.example.test");
         assert_eq!(config.metadata_api_url, constants::METADATA_API_URL);
         assert_eq!(config.meta_url_base, constants::META_URL_BASE);
     }

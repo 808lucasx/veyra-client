@@ -52,6 +52,7 @@ pub enum TypeChoice {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ImportSource {
     File,
+    Code,
     Launcher,
 }
 
@@ -256,7 +257,7 @@ pub fn step_order(
             (ModpackOrigin::File, ImportMode::AsIs) => &MODPACK_FILE_STEPS,
             (ModpackOrigin::File, ImportMode::Improve) => &MODPACK_IMPROVE_STEPS,
         },
-        (TypeChoice::Import, ImportSource::File, _) => &IMPORT_FILE_STEPS,
+        (TypeChoice::Import, ImportSource::File | ImportSource::Code, _) => &IMPORT_FILE_STEPS,
         (TypeChoice::Import, ImportSource::Launcher, ImportMode::AsIs) => &IMPORT_STEPS,
         (TypeChoice::Import, ImportSource::Launcher, ImportMode::Improve) => &IMPROVE_STEPS,
     }
@@ -333,6 +334,7 @@ pub struct Wizard {
     pub editing: State<Option<String>>,
     pub modpack_origin: State<ModpackOrigin>,
     pub import_source: State<ImportSource>,
+    pub share_code: State<String>,
     /// Instances ticked on the import step, in the order they were ticked
     pub import_chosen: State<Vec<ExternalInstance>>,
     /// Installs the user pointed at by hand (portable launchers)
@@ -370,4 +372,25 @@ mod tests {
         assert!(!improves(&MODPACK_FILE_STEPS, ImportMode::AsIs));
     }
 
+    #[test]
+    fn an_ornithe_invite_stays_ornithe_in_the_wizard() {
+        let choice = LoaderChoice::of(GameLoader::Ornithe);
+
+        assert_eq!(
+            choice.resolve(&[GameLoader::Forge, GameLoader::Ornithe]),
+            Some(GameLoader::Ornithe)
+        );
+        assert_eq!(
+            choice.resolve_exact(
+                &[GameLoader::Fabric, GameLoader::Ornithe],
+                Some(GameLoader::Ornithe),
+            ),
+            Some(GameLoader::Ornithe)
+        );
+        assert_eq!(
+            LoaderChoice::Forge
+                .resolve_exact(&[GameLoader::Forge], Some(GameLoader::Ornithe)),
+            Some(GameLoader::Forge)
+        );
+    }
 }

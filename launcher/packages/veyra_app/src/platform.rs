@@ -112,6 +112,7 @@ fn reopen_main_window() {
 pub fn hide_window() {
     let Some(id) = MAIN_WINDOW.get() else { return };
 
+    crate::view::chat::close_chat_window();
     MAIN_WINDOW.set(None);
     Platform::get().close_window(id);
 }
@@ -422,17 +423,17 @@ pub mod tray {
 
     const OPEN_ID: &str = "oneclient.open";
     const PLAY_ID: &str = "oneclient.play";
-    const STOP_ID: &str = "veyra.stop";
-    const LOGS_ID: &str = "veyra.logs";
-    const QUIT_ID: &str = "veyra.quit";
+    const STOP_ID: &str = "oneclient.stop";
+    const LOGS_ID: &str = "oneclient.logs";
+    const QUIT_ID: &str = "oneclient.quit";
     #[cfg(target_os = "macos")]
-    const HELP_ID: &str = "veyra.help";
+    const HELP_ID: &str = "oneclient.help";
     #[cfg(target_os = "macos")]
-    const REPORT_ID: &str = "veyra.report";
+    const REPORT_ID: &str = "oneclient.report";
     #[cfg(target_os = "macos")]
     const HELP_URL: &str = veyra_common::constants::META_URL_BASE;
     #[cfg(target_os = "macos")]
-    const REPORT_URL: &str = veyra_common::constants::META_URL_BASE;
+    const REPORT_URL: &str = "https://github.com/808lucasx/veyra-client/issues";
 
     #[cfg(target_os = "macos")]
     const ICON: &[u8] = include_bytes!("../icons/tray.png");

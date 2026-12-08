@@ -92,16 +92,16 @@ impl NetworkFailure {
     pub fn user_message(self) -> &'static str {
         match self {
             Self::Certificate => {
-                "Something on this network or machine is intercepting secure connections, so OneClient cannot verify it is really talking to the servers it needs. This is usually antivirus HTTPS scanning, a school or workplace filter, or a VPN. Try another network, turn off HTTPS/SSL scanning in your antivirus, or ask your network administrator to allow OneClient."
+                "Something on this network or machine is intercepting secure connections, so Veyra cannot verify it is really talking to the servers it needs. This is usually antivirus HTTPS scanning, a school or workplace filter, or a VPN. Try another network, turn off HTTPS/SSL scanning in your antivirus, or ask your network administrator to allow Veyra."
             }
             Self::Handshake => {
-                "OneClient reached the server but the two could not agree on a secure connection. A proxy, filter, or antivirus in between is usually using outdated encryption settings. Try another network or turn off HTTPS/SSL scanning in your antivirus."
+                "Veyra reached the server but the two could not agree on a secure connection. A proxy, filter, or antivirus in between is usually using outdated encryption settings. Try another network or turn off HTTPS/SSL scanning in your antivirus."
             }
             Self::Dns => {
-                "OneClient could not look up the address of the server. Check your internet connection, disable any VPN or proxy, and try a different DNS server such as 1.1.1.1."
+                "Veyra could not look up the address of the server. Check your internet connection, disable any VPN or proxy, and try a different DNS server such as 1.1.1.1."
             }
             Self::Generic => {
-                "OneClient could not reach the server. Check your internet connection, and any firewall, proxy, or VPN that could be blocking it."
+                "Veyra could not reach the server. Check your internet connection, and any firewall, proxy, or VPN that could be blocking it."
             }
         }
     }

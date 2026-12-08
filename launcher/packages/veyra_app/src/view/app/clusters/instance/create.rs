@@ -68,8 +68,8 @@ fn wizard_rail(wizard: Wizard, picks: &Picks) -> Element {
     let subtitle = if description.is_empty() {
         match picks.choice {
             TypeChoice::OneClient => match &picks.versions.chosen {
-                Some(version) => format!("Veyra Client · {version}"),
-                None => "Veyra Client".to_string(),
+                Some(version) => format!("Veyra · {version}"),
+                None => "Veyra".to_string(),
             },
             TypeChoice::Scratch => match &picks.versions.chosen {
                 Some(version) => format!("{version} · {}", picks.loader_label()),
@@ -81,6 +81,9 @@ fn wizard_rail(wizard: Wizard, picks: &Picks) -> Element {
             TypeChoice::Import => match picks.import_source {
                 ImportSource::File => {
                     t("oneclient.clusters.instance.create.subtitle.file").to_string()
+                }
+                ImportSource::Code => {
+                    t("oneclient.clusters.instance.create.subtitle.code").to_string()
                 }
                 ImportSource::Launcher => {
                     t("oneclient.clusters.instance.create.subtitle.launcher").to_string()
@@ -136,6 +139,7 @@ fn wizard_rail(wizard: Wizard, picks: &Picks) -> Element {
 pub struct CreateInstanceModal {
     on_close: EventHandler<()>,
     prefill: Option<(String, GameLoader)>,
+    invite: Option<i32>,
     migrate_from: Option<(i64, GameLoader)>,
 }
 
@@ -144,8 +148,19 @@ impl CreateInstanceModal {
         Self {
             on_close: on_close.into(),
             prefill: None,
+            invite: None,
             migrate_from: None,
         }
+    }
+
+    pub fn prefill(mut self, version: String, loader: GameLoader) -> Self {
+        self.prefill = Some((version, loader));
+        self
+    }
+
+    pub fn join_invite(mut self, invite_id: i32) -> Self {
+        self.invite = Some(invite_id);
+        self
     }
 
     pub fn migrate_from(mut self, source_cluster_id: i64, source_loader: GameLoader) -> Self {
@@ -193,6 +208,7 @@ impl Component for CreateInstanceModal {
             editing: use_state(|| None::<String>),
             modpack_origin: use_state(|| ModpackOrigin::Browse),
             import_source: use_state(|| ImportSource::File),
+            share_code: use_state(String::new),
             import_chosen: use_state(Vec::new),
             import_extra: use_state(Vec::new),
             import_mode: use_state(|| ImportMode::Improve),
@@ -263,6 +279,8 @@ impl Component for CreateInstanceModal {
             Vec::new()
         };
         let friend = picks.step == Step::ImportSource && picks.import_source == ImportSource::File;
+        let by_code = picks.step == Step::ImportSource && picks.import_source == ImportSource::Code;
+        let share_code = picks.share_code.clone();
         let origin = picks.modpack_origin;
         let index = picks.index;
         let page = picks.bundle_page;
@@ -272,11 +290,22 @@ impl Component for CreateInstanceModal {
         let mut bundle_page = wizard.bundle_page;
         let mut import_bundles = wizard.import_bundles;
 
+        let invite = crate::invite_join::wizard_invite(
+            self.invite,
+            self.prefill.as_ref(),
+            picks.versions.chosen.as_deref(),
+            picks.loader.chosen,
+        );
+        let off_invite = self.invite.is_some()
+            && invite.is_none()
+            && picks.versions.chosen.is_some()
+            && picks.loader.chosen.is_some();
         let close_x = self.on_close.clone();
         let close_cancel = self.on_close.clone();
         let close_created = self.on_close.clone();
         let close_modpack = self.on_close.clone();
         let close_import = self.on_close.clone();
+        let close_code = self.on_close.clone();
         let migrate_from = self.migrate_from.map(|(source, _)| source);
 
         shell(Shell {
@@ -289,7 +318,11 @@ impl Component for CreateInstanceModal {
                 picks.step,
                 Step::Folder | Step::Version | Step::Import
             ),
-            note: footer_note(&picks),
+            note: if off_invite {
+                t("oneclient.clusters.instance.create.invite_mismatch").to_string()
+            } else {
+                footer_note(&picks)
+            },
             secondary_label: if first {
                 t("oneclient.common.cancel")
             } else {
@@ -316,6 +349,9 @@ impl Component for CreateInstanceModal {
                 (false, _) if friend => {
                     t("oneclient.clusters.instance.create.choose_file").to_string()
                 }
+                (false, _) if by_code => {
+                    t("oneclient.clusters.instance.create.open_share").to_string()
+                }
                 (true, ModpackOrigin::Browse) => {
                     t("oneclient.clusters.instance.create.browse_modpacks").to_string()
                 }
@@ -323,7 +359,7 @@ impl Component for CreateInstanceModal {
                 (false, _) if last => t("oneclient.clusters.instance.create.create").to_string(),
                 (false, _) => t("oneclient.common.next").to_string(),
             },
-            primary_enabled: is_ready(&picks),
+            primary_enabled: is_ready(&picks) && !(last && off_invite),
             primary_busy: finishing && !check_failed,
             on_close: (move |()| close_x.call(())).into(),
             on_secondary: (move |()| {
@@ -342,6 +378,9 @@ impl Component for CreateInstanceModal {
             on_primary: (move |()| {
                 if friend {
                     pick_shared_file(dispatch.clone(), close_modpack.clone());
+                } else if by_code {
+                    dispatch.import_share(share_code.clone());
+                    close_code.call(());
                 } else if finishes {
                     if checked || check_failed {
                         if let Some(finish) = finish.clone() {
@@ -374,7 +413,9 @@ impl Component for CreateInstanceModal {
                     );
                 } else if last {
                     if let Some(action) = action.clone() {
-                        if let Some(source) = migrate_from {
+                        if let Some(invite_id) = invite {
+                            dispatch.create_cluster_and_join(action, invite_id);
+                        } else if let Some(source) = migrate_from {
                             dispatch.create_cluster_and_migrate(action, source);
                         } else {
                             mutation.mutate(action);

@@ -240,7 +240,7 @@ fn confirm_view(prepared: &PreparedModpack) -> ModpackConfirm {
         summary: prepared.summary(),
         import: None,
         flagged: prepared.flagged.clone(),
-        shared: None,
+        shared: super::share::share_preview(&prepared.source),
         unlisted: prepared.unlisted.clone(),
         mods_unchecked: prepared.mods_unchecked,
         mods_unconfirmed: prepared.mods_unconfirmed,
@@ -718,7 +718,7 @@ impl Actions {
     }
 
     fn refuse_while_running(&self, cluster_id: ClusterId) -> bool {
-        if super::export::exporting(cluster_id) {
+        if super::share::exporting(cluster_id) {
             self.notify(t("oneclient.actions.modpacks.blocked.exporting.title"))
                 .body(t("oneclient.actions.modpacks.blocked.exporting.body"))
                 .error()
@@ -840,6 +840,7 @@ impl Actions {
             match outcome {
                 Ok(ModpackCluster { cluster, report }) => {
                     if let ModpackJob::Install(prepared) = &job {
+                        actions.link_installed(&prepared.source, cluster.id).await;
                         if let Some(bundles) = &prepared.choices.bundles {
                             crate::hooks::take_bundles(
                                 &actions,

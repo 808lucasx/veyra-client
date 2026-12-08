@@ -18,6 +18,7 @@ veyra_common.workspace = true
 
 chrono.workspace = true
 discord-rich-presence.workspace = true
+tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

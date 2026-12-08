@@ -21,7 +21,7 @@ veyra_content.workspace = true
 veyra_events.workspace = true
 veyra_java.workspace = true
 veyra_mc.workspace = true
-veyra_services.workspace = true
+veyra_polyplus.workspace = true
 veyra_net.workspace = true
 veyra_core.workspace = true
 veyra_db.workspace = true
@@ -48,6 +48,7 @@ notify.workspace = true
 
 anyhow.workspace = true
 regex.workspace = true
+emojis.workspace = true
 directories.workspace = true
 dunce.workspace = true
 percent-encoding.workspace = true
@@ -65,6 +66,7 @@ arboard.workspace = true
 image.workspace = true
 
 freya-skia-safe.workspace = true
+plusrenderer.workspace = true
 freya.workspace = true
 freya-core.workspace = true
 freya-winit.workspace = true

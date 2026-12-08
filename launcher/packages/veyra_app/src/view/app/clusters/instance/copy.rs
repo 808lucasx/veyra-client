@@ -149,6 +149,9 @@ pub fn footer_note(picks: &Picks) -> String {
             ImportSource::File => {
                 t("oneclient.clusters.instance.copy.note.import_source.file").to_string()
             }
+            ImportSource::Code => {
+                t("oneclient.clusters.instance.copy.note.import_source.code").to_string()
+            }
             ImportSource::Launcher => {
                 t("oneclient.clusters.instance.copy.note.import_source.launcher").to_string()
             }
@@ -203,7 +206,7 @@ fn screening_note(picks: &Picks) -> String {
 pub fn step_value(wizard: Wizard, picks: &Picks, step: Step) -> String {
     match step {
         Step::Type => match picks.choice {
-            TypeChoice::OneClient => "Veyra Client".to_string(),
+            TypeChoice::OneClient => "Veyra".to_string(),
             TypeChoice::Scratch => t("oneclient.clusters.instance.copy.value.scratch").to_string(),
             TypeChoice::Modpack => t("oneclient.clusters.instance.copy.value.modpack").to_string(),
             TypeChoice::Import => t("oneclient.clusters.instance.copy.value.import").to_string(),
@@ -235,6 +238,7 @@ pub fn step_value(wizard: Wizard, picks: &Picks, step: Step) -> String {
         },
         Step::ImportSource => match picks.import_source {
             ImportSource::File => t("oneclient.clusters.instance.copy.value.file").to_string(),
+            ImportSource::Code => t("oneclient.clusters.instance.copy.value.code").to_string(),
             ImportSource::Launcher => {
                 t("oneclient.clusters.instance.copy.value.launcher").to_string()
             }
@@ -301,7 +305,10 @@ pub fn is_ready(picks: &Picks) -> bool {
             validate_instance_name(&picks.name).is_ok()
                 && picks.loader.chosen.is_none_or(|loader| picks.fits(loader))
         }
-        Step::ImportSource => true,
+        Step::ImportSource => {
+            picks.import_source != ImportSource::Code
+                || veyra_core::sharing::ShareCode::parse(&picks.share_code).is_some()
+        }
         Step::ImportMode => true,
         Step::Import => {
             picks.import_count > 0 && (!picks.improving || picks.improve_targets.is_some())

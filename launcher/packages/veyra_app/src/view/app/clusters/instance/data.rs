@@ -82,6 +82,7 @@ pub struct Picks {
     pub choice: TypeChoice,
     pub modpack_origin: ModpackOrigin,
     pub import_source: ImportSource,
+    pub share_code: String,
     pub import_count: usize,
     pub import_mode: ImportMode,
     pub import_screening: Option<Vec<ScreenedInstance>>,
@@ -163,7 +164,7 @@ struct OneClientVersion {
 
 struct Catalogue {
     oneclient: Vec<OneClientVersion>,
-    oneclient_settled: bool,
+    veyra_settled: bool,
     vanilla: Option<Arc<[GameVersion]>>,
     java: HashMap<String, u32>,
     error: Option<String>,
@@ -185,10 +186,10 @@ impl Catalogue {
 }
 
 fn use_catalogue(choice: TypeChoice) -> Catalogue {
-    let oneclient_query = use_versions();
+    let veyra_query = use_versions();
     let vanilla_query = use_game_versions();
 
-    let metadata = versions_metadata(&oneclient_query);
+    let metadata = versions_metadata(&veyra_query);
     let mut oneclient: Vec<OneClientVersion> = metadata
         .clone()
         .unwrap_or_default()
@@ -216,14 +217,14 @@ fn use_catalogue(choice: TypeChoice) -> Catalogue {
     });
 
     let error = if choice == TypeChoice::OneClient {
-        query_error(&oneclient_query)
+        query_error(&veyra_query)
     } else {
         query_error(&vanilla_query)
     };
 
     Catalogue {
         oneclient,
-        oneclient_settled: metadata.is_some() || query_error(&oneclient_query).is_some(),
+        veyra_settled: metadata.is_some() || query_error(&veyra_query).is_some(),
         vanilla: game_versions(&vanilla_query),
         java: java_majors(&java_query),
         error,
@@ -417,7 +418,7 @@ pub fn resolve(w: Wizard) -> Picks {
 
     let oneclient = choice == TypeChoice::OneClient;
     let versions_settled = if oneclient {
-        catalogue.oneclient_settled
+        catalogue.veyra_settled
     } else {
         catalogue.vanilla.is_some()
     };
@@ -471,7 +472,7 @@ pub fn resolve(w: Wizard) -> Picks {
     let modpack_file = w.modpack_file.read().clone();
     let chosen = w.import_chosen.read().clone();
     let header = use_modpack_header(modpack_file.clone().filter(|_| improving && pack));
-    let improve_targets: Option<Vec<BundleTarget>> = if !improving || !catalogue.oneclient_settled {
+    let improve_targets: Option<Vec<BundleTarget>> = if !improving || !catalogue.veyra_settled {
         None
     } else if pack {
         header.map(|header| {
@@ -556,6 +557,7 @@ pub fn resolve(w: Wizard) -> Picks {
         choice,
         modpack_origin,
         import_source,
+        share_code: w.share_code.read().clone(),
         import_count: w.import_chosen.read().len(),
         import_mode,
         import_screening,

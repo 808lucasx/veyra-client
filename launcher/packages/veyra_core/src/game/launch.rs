@@ -564,10 +564,15 @@ async fn start(
 
     apply_env(&mut command, &profile);
 
-    if let Some(token) = veyra_services::launch_token(account).await {
+    // The in-game account switcher refreshes launcher accounts under the same Azure app.
+    if !veyra_common::constants::MICROSOFT_CLIENT_ID.is_empty() {
+        command.env("VEYRA_MSA_CLIENT_ID", veyra_common::constants::MICROSOFT_CLIENT_ID);
+    }
+
+    if let Some(token) = veyra_polyplus::api::launch_token(account).await {
         command
-            .env(veyra_services::TOKEN_ENV, token)
-            .env(veyra_services::TOKEN_PROFILE_ENV, account.id.to_string());
+            .env("VEYRA_TOKEN", token)
+            .env("VEYRA_TOKEN_PROFILE", account.id.to_string());
     }
 
     command
@@ -593,7 +598,7 @@ async fn start(
         None => cluster.mc_loader.to_string(),
     };
     let header = format!(
-        "OneClient {} ({})\nOS: {} {}\nGame Version: {}\nGame Loader: {loader}\nJava: {} ({java_name})\nPWD: {}\nCommand: {}\n\n",
+        "Veyra {} ({})\nOS: {} {}\nGame Version: {}\nGame Loader: {loader}\nJava: {} ({java_name})\nPWD: {}\nCommand: {}\n\n",
         env!("CARGO_PKG_VERSION"),
         if cfg!(debug_assertions) {
             "debug"

@@ -18,13 +18,14 @@ use veyra_app::{
 use std::cell::Cell;
 use tokio::runtime::Builder;
 
-struct VeyraApp {
+struct OneClientApp {
     needs_location: bool,
     start_maximized: bool,
     boot_launch: Cell<Option<String>>,
+    boot_share: Cell<Option<String>>,
 }
 
-impl App for VeyraApp {
+impl App for OneClientApp {
     fn render(&self) -> impl IntoElement {
         let needs_location = self.needs_location;
 
@@ -38,6 +39,7 @@ impl App for VeyraApp {
         });
 
         let boot_launch = self.boot_launch.take();
+        let boot_share = self.boot_share.take();
 
         use_hook(|| {
             platform::register_main_window(Platform::window_id());
@@ -75,6 +77,7 @@ impl App for VeyraApp {
                         // it early leaves `syncing_bundles` stuck disabling every launch button
                         Ok(()) => {
                             startup.sync_bundles();
+                            startup.start_cloud_sync();
                             Actions::check_sessions();
                             microsoft_java::spawn_auto_install();
                         }
@@ -88,6 +91,9 @@ impl App for VeyraApp {
 
             if let Some(folder) = boot_launch {
                 actions.request_launch_by_folder(folder);
+            }
+            if let Some(code) = boot_share {
+                actions.request_share_import(code);
             }
 
             actions
@@ -270,20 +276,22 @@ fn main() {
 
     platform::set_main_window_config(move || {
         main_window_config(
-            VeyraApp {
+            OneClientApp {
                 needs_location: false,
                 start_maximized,
                 boot_launch: Cell::new(None),
+                boot_share: Cell::new(None),
             },
             start_maximized,
         )
     });
 
     let window_config = main_window_config(
-        VeyraApp {
+        OneClientApp {
             needs_location,
             start_maximized,
             boot_launch: Cell::new(cli.launch.clone()),
+            boot_share: Cell::new(cli.share.clone()),
         },
         start_maximized,
     );
@@ -318,7 +326,7 @@ fn main() {
     launch(launch_config);
 }
 
-fn main_window_config(app: VeyraApp, start_maximized: bool) -> WindowConfig {
+fn main_window_config(app: OneClientApp, start_maximized: bool) -> WindowConfig {
     let window_config = WindowConfig::new_app(app)
     .with_title(constants::WINDOW_TITLE)
     .with_renderer(platform::renderer())
@@ -336,6 +344,7 @@ fn main_window_config(app: VeyraApp, start_maximized: bool) -> WindowConfig {
         if veyra_core::relocate::in_progress() {
             tracing::warn!("close request ignored, the data folder is still being moved");
         } else {
+            veyra_app::close_chat_window();
             ipc::send(ipc::IpcCommand::Close);
         }
         CloseDecision::KeepOpen
