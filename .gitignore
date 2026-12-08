@@ -27,3 +27,9 @@ statlens*
 .vscode/
 *.iml
 client/run/
+
+# Private project instructions (kept local)
+/prompt.txt
+/agents.md
+/AGENTS.md
+/MASTER_PROMPT.md
