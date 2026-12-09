@@ -1,13 +1,4 @@
 {
-  "revision": 1,
-  "cosmetics": [
-    {"id": "veyra_classic", "slot": "cape", "name": "Veyra Classic", "asset": "cosmetics/capes/veyra_classic.png", "preview": "cosmetics/capes/veyra_classic_preview.png", "sha1": "631ad68415f2534e53bcf8fa73e72679c8820368"},
-    {"id": "veyra_midnight", "slot": "cape", "name": "Midnight", "asset": "cosmetics/capes/veyra_midnight.png", "preview": "cosmetics/capes/veyra_midnight_preview.png", "sha1": "b7f66732f03981dd6a2f3c27c155aa23eb5eb1d9"},
-    {"id": "veyra_aurora", "slot": "cape", "name": "Aurora", "asset": "cosmetics/capes/veyra_aurora.png", "preview": "cosmetics/capes/veyra_aurora_preview.png", "sha1": "9bdecb2d326d25c21726b6f06303e000428553af"},
-    {"id": "veyra_ember", "slot": "cape", "name": "Ember", "asset": "cosmetics/capes/veyra_ember.png", "preview": "cosmetics/capes/veyra_ember_preview.png", "sha1": "a96c0cdca9ccc09ca77e255864a3d1b224543abd"},
-    {"id": "veyra_frost", "slot": "cape", "name": "Frost", "asset": "cosmetics/capes/veyra_frost.png", "preview": "cosmetics/capes/veyra_frost_preview.png", "sha1": "29dc8f64ad1b23555b4d89a5e71a09bd3b5dfdc9"},
-    {"id": "veyra_verdant", "slot": "cape", "name": "Verdant", "asset": "cosmetics/capes/veyra_verdant.png", "preview": "cosmetics/capes/veyra_verdant_preview.png", "sha1": "f1f5be6ad60a3617baedfa01c419068cb1f244e8"},
-    {"id": "veyra_sunset", "slot": "cape", "name": "Sunset", "asset": "cosmetics/capes/veyra_sunset.png", "preview": "cosmetics/capes/veyra_sunset_preview.png", "sha1": "33793f90c5d9ac2e5b96680e3050ea87417116c1"},
-    {"id": "veyra_mono", "slot": "cape", "name": "Monochrome", "asset": "cosmetics/capes/veyra_mono.png", "preview": "cosmetics/capes/veyra_mono_preview.png", "sha1": "6f47d8adda2490401c75388fc565bd0e6ba53b91"}
-  ]
+  "revision": 2,
+  "cosmetics": []
 }

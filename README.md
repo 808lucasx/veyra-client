@@ -17,7 +17,6 @@ The backend runs at `https://89.144.42.173/veyra/` (plain IP, no domain).
 - **Backend:** `cd backend && cargo build --release`.
   - Configure with `VEYRA_BIND`, `VEYRA_DATA_DIR`, `VEYRA_STATIC_DIR` and `VEYRA_PUBLIC_URL`.
   - Static content lives in `backend/static/`.
-  - Regenerate the capes with `java tools/GenerateCosmetics.java static`.
 - **Client mod:** `cd client && ./gradlew chiseledBuild`.
 
 Licensing: GPL-3.0 (`LICENSE`) for the launcher and client mod, AGPL-3.0 (`backend/LICENSE`) for the backend.

@@ -38,6 +38,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(90);
 pub fn limited() -> Router<State> {
     Router::new()
         .route("/plus/account/login", post(login))
+        .route("/plus/account/refresh", post(refresh))
         .route("/plus/account/status", get(status).put(status))
         .route("/plus/cosmetics", get(catalog))
         .route("/plus/cosmetics/definitions", get(definitions))
@@ -147,6 +148,16 @@ async fn login(AxState(state): AxState<State>, Query(q): Query<LoginQuery>) -> A
     let (uuid, name) = auth::has_joined(&state, &q.username, &q.server_id).await?;
     let (token, _) = auth::new_session(&state, &uuid, &name).await?;
     tracing::info!(%name, "plus sign-in");
+    Ok(Json(json!({ "token": token })))
+}
+
+/// Veyra sessions already last 30 days, so a refresh hands back the same, still valid token.
+async fn refresh(_user: AuthUser, headers: axum::http::HeaderMap) -> ApiResult<Json<Value>> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(ApiError::Unauthorized)?;
     Ok(Json(json!({ "token": token })))
 }
 
