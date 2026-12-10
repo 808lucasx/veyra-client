@@ -12,11 +12,11 @@ macro_rules! veyra_api {
 }
 pub const VEYRA_API_URL: &str = veyra_api!("");
 
-/// Azure application id used for Microsoft sign-in. Veyra must use its own registration
-/// (approved for the Minecraft API); builds without one cannot sign in to Microsoft accounts.
+/// Azure application id used for Microsoft sign-in (Veyra's own registration, approved for the
+/// Minecraft API). Public by design; `VEYRA_MSA_CLIENT_ID` at build time overrides it.
 pub const MICROSOFT_CLIENT_ID: &str = match option_env!("VEYRA_MSA_CLIENT_ID") {
     Some(id) => id,
-    None => "",
+    None => "016c2b71-448c-40bb-af85-7321869d712c",
 };
 pub const MINECRAFT_SCOPES: &str = "XboxLive.SignIn XboxLive.offline_access";
 /// CurseForge needs a per-application API key; without one CurseForge search is disabled.

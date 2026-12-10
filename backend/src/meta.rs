@@ -1,8 +1,9 @@
 //! Mod-loader metadata in the format the launcher reads (interfrost/daedalus "modded manifest").
 //!
 //! Generated from the official public Fabric and Ornithe metadata services. Loader profiles are
-//! immutable per loader version, so each is fetched once and kept on disk; only the small loader
-//! lists are re-fetched on every refresh. Vanilla metadata is read by the launcher straight from
+//! immutable per loader version, so each is fetched once and kept on disk (Ornithe ones are
+//! rebuilt when Ornithe's library upgrades change); only the small loader lists are re-fetched
+//! on every refresh. Vanilla metadata is read by the launcher straight from
 //! Mojang and is not mirrored here.
 
 use std::path::{Path, PathBuf};
@@ -18,6 +19,7 @@ const REFRESH_EVERY: Duration = Duration::from_secs(6 * 3600);
 const PLACEHOLDER: &str = "${interfrost.gameVersion}";
 const FABRIC_META: &str = "https://meta.fabricmc.net/v2";
 const ORNITHE_META: &str = "https://meta.ornithemc.net/v3/versions/gen2/fabric-loader";
+const ORNITHE_LIBRARIES: &str = "https://meta.ornithemc.net/v3/versions/gen2/libraries";
 /// Any game version works as the template: Fabric profiles only differ in the game id.
 const FABRIC_TEMPLATE_GAME: &str = "1.21.11";
 /// Newest loader versions to publish. Bundles pin a recent loader; ancient ones are noise.
@@ -95,15 +97,18 @@ async fn refresh_ornithe(state: &State, root: &Path) -> anyhow::Result<()> {
     let mut game_versions = Vec::new();
     for game in ORNITHE_GAMES {
         let list: Vec<OrnitheEntry> = fetch_json(state, &format!("{ORNITHE_META}/{game}")).await?;
+        // Ornithe's library upgrades (log4j 2.19 + log4j-patch, slf4j, gson, ...): the stock
+        // profile leaves them out, but mods such as Async Logger need them on 1.8.9.
+        let upgrades: Vec<Value> = fetch_json(state, &format!("{ORNITHE_LIBRARIES}/{game}")).await?;
         let mut entries = Vec::new();
         for OrnitheEntry { loader } in list.iter().take(MAX_LOADERS) {
             let rel = format!("ornithe/v1/versions/{game}/{}.json", loader.version);
             let file = root.join(&rel);
-            if !file.exists() {
+            if !file.exists() || !has_libraries(&file, &upgrades).await {
                 let url = format!("{ORNITHE_META}/{game}/{}/profile/json", loader.version);
                 let mut profile: Value = fetch_json(state, &url).await?;
                 normalize_times(&mut profile)?;
-                patch_legacy_profile(&mut profile, game);
+                patch_legacy_profile(&mut profile, game, &upgrades);
                 write_json(&file, &profile).await?;
             }
             entries.push(loader_entry(state, &rel, &loader.version, loader.stable));
@@ -135,7 +140,7 @@ fn normalize_times(profile: &mut Value) -> anyhow::Result<()> {
 /// Makes a legacy (LWJGL 2) Ornithe profile run on a modern JVM, which PolyCompose and the
 /// Veyra client require: Java 25 runtime, LegacyFabric's maintained LWJGL 2 build, and the
 /// JVM flags the stock LWJGL 2 needs on macOS. Mirrors what the upstream OneClient meta serves.
-fn patch_legacy_profile(profile: &mut Value, game: &str) {
+fn patch_legacy_profile(profile: &mut Value, game: &str, upgrades: &[Value]) {
     profile["inheritsFrom"] = json!(game);
     profile["javaVersion"] = json!({ "component": "java-runtime-epsilon", "majorVersion": 25 });
 
@@ -147,8 +152,20 @@ fn patch_legacy_profile(profile: &mut Value, game: &str) {
     }
 
     if let Some(libs) = profile.get_mut("libraries").and_then(Value::as_array_mut) {
+        libs.extend(upgrades.iter().cloned());
         libs.extend(legacyfabric_lwjgl());
     }
+}
+
+/// Whether a stored profile already lists every library in `wanted` (by Maven coordinate).
+async fn has_libraries(file: &Path, wanted: &[Value]) -> bool {
+    let Ok(bytes) = tokio::fs::read(file).await else { return false };
+    let Ok(profile) = serde_json::from_slice::<Value>(&bytes) else { return false };
+    let names: Vec<&str> = profile["libraries"]
+        .as_array()
+        .map(|libs| libs.iter().filter_map(|lib| lib["name"].as_str()).collect())
+        .unwrap_or_default();
+    wanted.iter().filter_map(|lib| lib["name"].as_str()).all(|name| names.contains(&name))
 }
 
 fn legacyfabric_lwjgl() -> [Value; 3] {

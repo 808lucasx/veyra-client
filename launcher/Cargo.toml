@@ -6,6 +6,7 @@ resolver = "3"
 
 [workspace.package]
 authors = [
+  "snowielucas (owner, creator of Veyra)",
   "Polyfrost",
   "Polyfrost Contributors",
 ]

@@ -170,7 +170,7 @@ jobs:
           SENTRY: ${{ secrets.VEYRA_SENTRY_DSN }}
         run: |
           # Only export keys that are configured: an empty variable would still count as set
-          [ -n "$MSA" ] && export VEYRA_MSA_CLIENT_ID="$MSA" || echo "::warning::VEYRA_MSA_CLIENT_ID secret not set - Microsoft sign-in will be disabled in this build"
+          [ -n "$MSA" ] && export VEYRA_MSA_CLIENT_ID="$MSA"
           [ -n "$CURSEFORGE" ] && export VEYRA_CURSEFORGE_API_KEY="$CURSEFORGE"
           [ -n "$DISCORD" ] && export VEYRA_DISCORD_CLIENT_ID="$DISCORD"
           [ -n "$SENTRY" ] && export VEYRA_SENTRY_DSN="$SENTRY"

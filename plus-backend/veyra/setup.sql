@@ -22,3 +22,14 @@ CREATE TRIGGER veyra_grant_all AFTER INSERT ON "user"
 INSERT INTO user_role (user_id, role_id)
 SELECT u.id, r.id FROM "user" u CROSS JOIN role r WHERE r.name = 'Veyra'
 ON CONFLICT DO NOTHING;
+
+-- Owner / creator of Veyra: snowielucas (efc44938-61db-40f0-9534-a42f683c9cff).
+-- Top role (above Admin) with ADMINISTRATOR (1); colour = Veyra violet #7C3AED.
+INSERT INTO role (name, color, position, permissions, created_at)
+SELECT 'Owner', 8141549, 10, 1, now()
+WHERE NOT EXISTS (SELECT 1 FROM role WHERE name = 'Owner');
+
+INSERT INTO user_role (user_id, role_id)
+SELECT u.id, r.id FROM "user" u CROSS JOIN role r
+WHERE u.minecraft_uuid = 'efc44938-61db-40f0-9534-a42f683c9cff' AND r.name = 'Owner'
+ON CONFLICT DO NOTHING;
