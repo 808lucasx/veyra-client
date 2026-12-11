@@ -124,12 +124,14 @@ jobs:
             os_key: linux
             arch: x86_64
             formats: deb,appimage
-          - platform: macos-latest
+          # Apple Silicon runners are often unavailable (jobs cancelled before starting);
+          # the Intel image cross-compiles the arm64 build just as well.
+          - platform: macos-15-intel
             target: aarch64-apple-darwin
             os_key: darwin
             arch: aarch64
             formats: app,dmg
-          - platform: macos-latest
+          - platform: macos-15-intel
             target: x86_64-apple-darwin
             os_key: darwin
             arch: x86_64
@@ -184,6 +186,10 @@ jobs:
         if: matrix.os_key == 'darwin'
         run: |
           set -euo pipefail
+          # .icon catalogs need Xcode 26+; use the newest Xcode the image has
+          xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -n1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
           out="packages/veyra_app/icons/generated"
           mkdir -p "$out"
           xcrun actool packages/veyra_app/icons/Veyra.icon \
