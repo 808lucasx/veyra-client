@@ -366,9 +366,9 @@ object PingInput {
         if (!VeyraPartyConfig.pingsSound) return
         //? if > 1.8.9 {
         val sound = if (blocked) SoundEvents.NOTE_BLOCK_BASS.value() else SoundEvents.NOTE_BLOCK_BELL.value()
-        Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(sound, pitch, VOLUME))
+        Minecraft.getInstance().soundManager.play(gg.veyra.client.utils.uiSound(sound, pitch, VOLUME))
         //?} else {
-        /*val sound = Identifier(if (blocked) "note.bass" else "note.pling")
+        /*val sound = Identifier.fromNamespaceAndPath(if (blocked) "note.bass" else "note.pling")
         Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(sound, pitch, VOLUME))
         *///?}
     }

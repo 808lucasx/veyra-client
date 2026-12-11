@@ -125,6 +125,8 @@ object LobbyHologram {
         mc.gameRenderer.featureRenderDispatcher().prepareFrame(storage).use { frame ->
             RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 { "veyra_hologram" },
+                //? if >= 26.4
+                //net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH,
                 color,
                 Optional.empty(),
                 target.depthTextureView,

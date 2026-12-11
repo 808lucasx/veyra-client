@@ -141,8 +141,14 @@ public abstract class MixinOnlineServerEntry implements FeaturedServerEntryAcces
     *///?} else {
     @Inject(method = "extractContent", at = @At("HEAD"), cancellable = true)
     private void veyra$beforeRender(
+        //? if >= 26.4 {
+        /*GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci
+        *///?} else {
         GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta, CallbackInfo ci
+        //?}
     ) {
+        //? if >= 26.4
+        //int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
         var self = (ServerSelectionList.OnlineServerEntry) (Object) this;
         var row = FeaturedServerRowRegistry.get(this);
         if (row == null) return;
@@ -152,8 +158,14 @@ public abstract class MixinOnlineServerEntry implements FeaturedServerEntryAcces
 
     @Inject(method = "extractContent", at = @At("RETURN"))
     private void veyra$afterRender(
+        //? if >= 26.4 {
+        /*GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci
+        *///?} else {
         GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta, CallbackInfo ci
+        //?}
     ) {
+        //? if >= 26.4
+        //int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
         var row = FeaturedServerRowRegistry.get(this);
         if (row != null) FeaturedServerVanillaRenderer.after(graphics, row, mouseX, mouseY);
     }

@@ -2,7 +2,12 @@ package gg.veyra.client.cosmetics.assets
 
 import net.minecraft.client.Minecraft
 //? if > 1.8.9 {
+//? if >= 26.4 {
+/*import gg.veyra.client.utils.DynamicTexture
+import gg.veyra.client.utils.register
+*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture
+//?}
 import gg.veyra.client.render.NativeImage
 //?} else {
 /*import net.minecraft.client.render.texture.DynamicTexture

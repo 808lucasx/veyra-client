@@ -4,11 +4,20 @@ package gg.veyra.client.cosmetics.render
 import net.minecraft.resources.Identifier
 //?}
 
-//? if >= 1.21.5 {
+//? if >= 26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.renderpearl.api.pipeline.BlendFunction
+import com.mojang.renderpearl.api.pipeline.ColorTargetState
+import com.mojang.renderpearl.api.pipeline.CompareOp
+import com.mojang.renderpearl.api.pipeline.DepthStencilState
+import net.minecraft.client.renderer.pipeline.RenderPipelines
+import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant
+*///?} elif >= 1.21.5 {
 import net.minecraft.client.renderer.RenderPipelines
 //?}
 
-//? if >= 26.3 {
+//? if >= 26.4 {
+//?} elif >= 26.3 {
 import com.mojang.renderpearl.api.pipeline.BlendFunction
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
 import com.mojang.renderpearl.api.pipeline.CompareOp
@@ -60,7 +69,24 @@ internal object AdditiveEffectTypes {
 
     //? if >= 1.21.5 {
     private val pipeline: RenderPipeline by lazy {
-        //? if >= 26.3 {
+        //? if >= 26.4 {
+        /*val variant = EntityRenderPipelineVariant(
+            NAME,
+            ColorTargetState(BlendFunction.LIGHTNING),
+            DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false),
+            EntityRenderPipelineVariant.Lighting.NONE,
+            false,
+            false,
+            true,
+            false,
+            false,
+            true,
+            false,
+            false,
+            true,
+        )
+        RenderPipelines.entity(RenderPipelines.EntityParameters(variant, null))
+        *///?} elif >= 26.3 {
         RenderPipeline.builder(RenderPipelines.ENTITY_NO_LIGHTMAP_SNIPPET, RenderPipelines.EYES_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/effect_additive"))
             .withColorTargetState(ColorTargetState(BlendFunction.LIGHTNING))
@@ -116,7 +142,11 @@ internal object AdditiveEffectTypes {
 
     fun get(texture: Identifier): RenderType = types.getOrPut(texture) {
         //? if >= 1.21.11 {
+        //? if >= 26.4 {
+        /*RenderType.create(NAME, RenderSetup.nonOitBuilder(pipeline).withTexture("Sampler0", texture).sortOnUpload().createRenderSetup())
+        *///?} else {
         RenderType.create(NAME, RenderSetup.builder(pipeline).withTexture("Sampler0", texture).sortOnUpload().createRenderSetup())
+        //?}
         //?} else {
         /*RenderType.create(
             NAME,

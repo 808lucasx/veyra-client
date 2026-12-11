@@ -7,14 +7,23 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
+//? if >= 26.4 {
+/*import java.util.List;
+import org.spongepowered.asm.mixin.gen.Accessor;
+*///?}
 
 @Mixin(Screen.class)
 public interface ScreenAccessor {
     @Invoker("addRenderableWidget")
     <T extends GuiEventListener & Renderable & NarratableEntry> T veyraAddRenderableWidget(T widget);
 
+    //? if >= 26.4 {
+    /*@Accessor("renderables")
+    List<Renderable> veyraRenderables();
+    *///?} else {
     @Invoker("addRenderableOnly")
     <T extends Renderable> T veyraAddRenderableOnly(T renderable);
+    //?}
 }
 //?} else {
 /*import net.minecraft.client.gui.screens.Screen;

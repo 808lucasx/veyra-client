@@ -21,7 +21,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 *///?}
 
 //? if >= 1.21.8 {
+//? if >= 26.4 {
+/*import net.minecraft.client.gui.GuiPipeline
+*///?} else {
 import net.minecraft.client.renderer.RenderPipelines
+//?}
 //?}
 
 //? if >= 1.21.11 {
@@ -29,7 +33,11 @@ import net.minecraft.client.renderer.texture.MipmapStrategy
 //?}
 
 //? if >= 1.21.4 {
+//? if >= 26.4 {
+/*import net.minecraft.client.renderer.texture.TextureProvider2d
+*///?} else {
 import net.minecraft.client.renderer.texture.ReloadableTexture
+//?}
 import net.minecraft.client.renderer.texture.TextureContents
 //?} elif > 1.8.9 {
 /*import com.mojang.blaze3d.systems.RenderSystem
@@ -50,12 +58,21 @@ internal class StartupArt(val name: String, val height: Int, val width: Int) {
 private fun openArt(path: String) = StartupArt::class.java.getResourceAsStream(path) ?: error("Missing startup art $path")
 
 //? if >= 1.21.4 {
+//? if >= 26.4 {
+/*private class StartupTexture(private val path: String) : TextureProvider2d() {
+    override fun prepareState(resourceManager: ResourceManager, identifier: Identifier): TextureContents {
+        val image = openArt(path).use { NativeImage.read(it) }
+        return TextureContents(image, TextureMetadataSection(true, true, MipmapStrategy.MEAN, 0f))
+    }
+}
+*///?} else {
 private class StartupTexture(id: Identifier, private val path: String) : ReloadableTexture(id) {
     override fun loadContents(resourceManager: ResourceManager): TextureContents {
         val image = openArt(path).use { NativeImage.read(it) }
         return TextureContents(image, TextureMetadataSection(true, true, MipmapStrategy.MEAN, 0f))
     }
 }
+//?}
 //?} elif > 1.8.9 {
 /*private class StartupTexture(id: Identifier, private val path: String) : SimpleTexture(id) {
     override fun getTextureImage(resourceManager: ResourceManager): TextureImage = try {
@@ -96,7 +113,12 @@ internal object StartupTextures {
 
     private fun register(mc: Minecraft, art: StartupArt) {
         //? if >= 1.21.4 {
+        //? if >= 26.4 {
+        /*mc.textureManager.registerProvider(art.id, StartupTexture(art.path))
+        mc.textureManager.getTexture(art.id)
+        *///?} else {
         mc.textureManager.registerAndLoad(art.id, StartupTexture(art.id, art.path))
+        //?}
         //?} elif > 1.8.9 {
         /*mc.textureManager.register(art.id, StartupTexture(art.id, art.path))
         *///?} else {
@@ -123,7 +145,11 @@ internal class StartupCanvas(private val mc: Minecraft, private val g: StartupGr
     fun drawScreenBelow(partial: Float) {
         val screen = ClientPlatform.currentScreen() ?: return
         //? if >= 26.1 {
+        //? if >= 26.4 {
+        /*g.extractWithoutMouse { screen.extractRenderStateWithTooltipAndSubtitles(g) }
+        *///?} else {
         screen.extractRenderStateWithTooltipAndSubtitles(g, 0, 0, partial)
+        //?}
         //?} elif >= 1.21.10 {
         /*screen.renderWithTooltipAndSubtitles(g, 0, 0, partial)
         *///?} else {
@@ -168,7 +194,11 @@ internal class StartupCanvas(private val mc: Minecraft, private val g: StartupGr
         g.pose().pushMatrix()
         g.pose().translate(x, y)
         g.pose().scale(w / texWidth, h / texHeight)
+        //? if >= 26.4 {
+        /*g.blit(GuiPipeline.TEXTURED, art.id, 0, 0, 0f, 0f, texWidth, texHeight, texWidth, texHeight, texWidth, texHeight, argb)
+        *///?} else {
         g.blit(RenderPipelines.GUI_TEXTURED, art.id, 0, 0, 0f, 0f, texWidth, texHeight, texWidth, texHeight, texWidth, texHeight, argb)
+        //?}
         g.pose().popMatrix()
         //?} else {
         /*g.setColor(

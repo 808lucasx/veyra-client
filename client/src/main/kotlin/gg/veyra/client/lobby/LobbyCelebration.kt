@@ -488,7 +488,7 @@ object LobbyCelebration {
             ChimeSound.BLAST -> SoundEvents.FIREWORK_ROCKET_BLAST
             ChimeSound.TWINKLE -> SoundEvents.FIREWORK_ROCKET_TWINKLE
         }
-        Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(event, note.pitch, note.volume))
+        Minecraft.getInstance().soundManager.play(gg.veyra.client.utils.uiSound(event, note.pitch, note.volume))
     }
     //?} else {
     /*private fun spawn(level: ClientLevel, kind: CelebrationBeat, x: Double, y: Double, z: Double, vx: Double, vy: Double, vz: Double) {
@@ -517,7 +517,7 @@ object LobbyCelebration {
             ChimeSound.BLAST -> "fireworks.blast"
             ChimeSound.TWINKLE -> "fireworks.twinkle"
         }
-        Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(Identifier(name), note.pitch, note.volume))
+        Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(Identifier.fromNamespaceAndPath(name), note.pitch, note.volume))
     }
     *///?}
 }

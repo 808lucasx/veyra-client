@@ -161,7 +161,7 @@ internal class PackFolders(private val session: PackSession) {
                 var link = dir
                 var hops = 0
                 while (Files.isSymbolicLink(link)) {
-                    if (hops++ >= MAX_LINK_HOPS || validator.validateSymlink(link).isNotEmpty()) return true
+                    if (hops++ >= MAX_LINK_HOPS || gg.veyra.client.utils.symlinkForbidden(validator, link)) return true
                     link = link.resolveSibling(Files.readSymbolicLink(link))
                 }
                 false

@@ -115,18 +115,30 @@ class VeyraLobbyScreen internal constructor(firstPage: LobbyPage) : OneConfigCom
     }
 
     //? if >= 26.1 {
+    //? if >= 26.4 {
+    /*override fun extractRenderState(ctx: GuiGraphicsExtractor) {
+    *///?} else {
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
+    //?}
         LobbyScene.start()
         if (!LobbyScene.showing()) ctx.fill(0, 0, width, height, 0xFF11171C.toInt())
         lobby.feed.pull()
+        //? if >= 26.4 {
+        /*super.extractRenderState(ctx)
+        *///?} else {
         super.extractRenderState(ctx, mouseX, mouseY, tickDelta)
+        //?}
         lobby.feed.push()
         StartupAccessibility.frame()
         LobbyA11y.frame()
         StartupOverlay.screenFrame(client, ctx)
     }
 
+    //? if >= 26.4 {
+    /*override fun extractBackground(ctx: GuiGraphicsExtractor) {
+    *///?} else {
     override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
+    //?}
     }
     //?} elif = 1.8.9 {
     /*override fun render(mouseX: Int, mouseY: Int, tickDelta: Float) {

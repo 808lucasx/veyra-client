@@ -131,7 +131,11 @@ object AccountSwitch {
 
     private fun authService(): AuthService? = runCatching {
         //? if >= 26.3 {
+        //? if >= 26.4 {
+        /*MinecraftServicesDiscoveryService.create(Minecraft.getInstance().proxy, true, net.minecraft.SharedConstants.getCurrentVersion().id())
+        *///?} else {
         MinecraftServicesDiscoveryService.create(Minecraft.getInstance().proxy, true)
+        //?}
         //?} else {
         /*YggdrasilAuthenticationService(Minecraft.getInstance().proxy)
         *///?}

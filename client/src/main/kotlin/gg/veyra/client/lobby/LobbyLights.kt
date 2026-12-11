@@ -130,9 +130,9 @@ object LobbyLights {
     private fun sound(lighting: Boolean) {
         val pitch = if (lighting) ON_PITCH else OFF_PITCH
         //? if > 1.8.9 {
-        Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(SoundEvents.LEVER_CLICK, pitch, CLICK_VOLUME))
+        Minecraft.getInstance().soundManager.play(gg.veyra.client.utils.uiSound(SoundEvents.LEVER_CLICK, pitch, CLICK_VOLUME))
         //?} else {
-        /*Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(Identifier("random.click"), pitch, CLICK_VOLUME))
+        /*Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(Identifier.fromNamespaceAndPath("random.click"), pitch, CLICK_VOLUME))
         *///?}
     }
 

@@ -102,8 +102,8 @@ object ClientWatermark {
         val mc = Minecraft.getInstance()
         val window = mc.window
         return Pair(
-            (mc.mouseHandler.xpos() * screen.width / window.screenWidth.coerceAtLeast(1)).toFloat(),
-            (mc.mouseHandler.ypos() * screen.height / window.screenHeight.coerceAtLeast(1)).toFloat(),
+            (gg.veyra.client.utils.rawMouseX() * screen.width / window.screenWidth.coerceAtLeast(1)).toFloat(),
+            (gg.veyra.client.utils.rawMouseY() * screen.height / window.screenHeight.coerceAtLeast(1)).toFloat(),
         )
     }
 

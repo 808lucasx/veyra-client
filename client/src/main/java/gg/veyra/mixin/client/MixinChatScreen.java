@@ -155,7 +155,11 @@ public abstract class MixinChatScreen {
 
     @Inject(
         //? if >= 26.1 {
+        //? if >= 26.4 {
+        /*method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+        *///?} else {
         method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+        //?}
         //?} else {
         /*method = "render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
         *///?}
@@ -167,8 +171,14 @@ public abstract class MixinChatScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
+        //? if >= 26.4 {
+        /*CallbackInfo ci
+        *///?} else {
         int mouseX, int mouseY, float delta, CallbackInfo ci
+        //?}
     ) {
+        //? if >= 26.4
+        //int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
         // Vanilla draws chat lines in this same stratum, and text renders after all fills in a stratum,
         // so without this the chat text shows on top of the picker panel and suggestion list.
         //? if >= 1.21.6

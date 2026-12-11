@@ -298,7 +298,7 @@ internal class SingleplayerState {
         if (attributes.isRegularFile) return true
         if (!attributes.isSymbolicLink) return false
         //? if > 1.8.9 {
-        return mc.directoryValidator().validateSymlink(path).isEmpty() && Files.isRegularFile(path)
+        return !gg.veyra.client.utils.symlinkForbidden(mc.directoryValidator(), path) && Files.isRegularFile(path)
         //?} else {
         /*return Files.isRegularFile(path)
         *///?}

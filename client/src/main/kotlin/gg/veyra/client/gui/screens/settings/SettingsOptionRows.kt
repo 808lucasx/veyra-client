@@ -40,8 +40,12 @@ internal object SettingsOptionRows {
     //? if >= 26.2 {
     @Suppress("UNCHECKED_CAST")
     private fun assign(option: OptionInstance<Any>, value: Any) {
+        //? if >= 26.4 {
+        /*option.set(value)
+        *///?} else {
         val values: Any = option.values()
         if (values is OptionInstance.CycleableValueSet<*>) (values as OptionInstance.CycleableValueSet<Any>).valueSetter().set(option, value) else option.set(value)
+        //?}
     }
     //?} else {
     /*private fun assign(option: OptionInstance<Any>, value: Any) {
@@ -78,20 +82,30 @@ internal object SettingsOptionRows {
     @Suppress("UNCHECKED_CAST")
     private fun kindOf(option: OptionInstance<Any>, caption: String): SettingKind? {
         val values: Any = option.values()
+        //? if < 26.4 {
         if (values is OptionInstance.SliderableOrCyclableValueSet<*> && !values.createCycleButton()) {
             return slider(option, values as OptionInstance.SliderableValueSet<Any>, caption)
         }
+        //?}
         if (values is OptionInstance.CycleableValueSet<*>) {
             val cycle = values as OptionInstance.CycleableValueSet<Any>
             val list = cycle.valueListSupplier().selectedList
             val current = option.get()
             if (current is Boolean && list.size == 2 && list.all { it is Boolean }) {
                 return SettingKind.Toggle(current) {
+                    //? if >= 26.4 {
+                    /*option.set(it)
+                    *///?} else {
                     cycle.valueSetter().set(option, it)
+                    //?}
                     save()
                 }
             }
+            //? if >= 26.4 {
+            /*return choice(option, list, caption) { option.set(it) }
+            *///?} else {
             return choice(option, list, caption) { cycle.valueSetter().set(option, it) }
+            //?}
         }
         if (values is OptionInstance.SliderableEnum<*>) return choice(option, values.values() as List<Any>, caption) { option.set(it) }
         if (values is OptionInstance.SliderableValueSet<*>) return slider(option, values as OptionInstance.SliderableValueSet<Any>, caption)
@@ -214,7 +228,7 @@ internal object SettingsOptionRows {
 
     private fun hint(option: OptionInstance<Any>): String? = runCatching {
         val tooltip = (option as Any as SettingsOptionInstanceAccessor).`veyra$tooltip`().apply(option.get()) ?: return null
-        (tooltip as Any as SettingsTooltipAccessor).`veyra$message`().string.takeIf { it.isNotBlank() }
+        gg.veyra.client.utils.tooltipMessage(tooltip).string.takeIf { it.isNotBlank() }
     }.getOrNull()
 
     private fun save() = Minecraft.getInstance().options.save()

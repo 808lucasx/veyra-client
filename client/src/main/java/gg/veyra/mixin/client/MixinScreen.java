@@ -43,7 +43,11 @@ public class MixinScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
+        //? if >= 26.4 {
+        /*CallbackInfo ci
+        *///?} else {
         int mouseX, int mouseY, float tickDelta, CallbackInfo ci
+        //?}
     ) {
         Screen self = (Screen) (Object) this;
         if (!MainMenuReplacement.enabled() || Mods.INSTANCE.getSmoothLoadingScreen() || Minecraft.getInstance().level != null) return;
@@ -67,7 +71,11 @@ public class MixinScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
+        //? if >= 26.4 {
+        /*CallbackInfo ci
+        *///?} else {
         int mouseX, int mouseY, float tickDelta, CallbackInfo ci
+        //?}
     ) {
         MenuPanorama.beginPass();
     }
@@ -87,7 +95,11 @@ public class MixinScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
+        //? if >= 26.4 {
+        /*CallbackInfo ci
+        *///?} else {
         float tickDelta, CallbackInfo ci
+        //?}
     ) {
         if (!MenuPanorama.drawComposeBackdrop(graphics, (Screen) (Object) this)) return;
         //? if >= 1.21.11
@@ -109,7 +121,11 @@ public class MixinScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
+        //? if >= 26.4 {
+        /*CallbackInfo ci
+        *///?} else {
         float tickDelta, CallbackInfo ci
+        //?}
     ) {
         Screen self = (Screen) (Object) this;
         if (!MenuPanorama.panoramaPassNeedsBackdrop(self)) return;
@@ -131,7 +147,11 @@ public class MixinScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
+        //? if >= 26.4 {
+        /*CallbackInfo ci
+        *///?} else {
         int mouseX, int mouseY, float tickDelta, CallbackInfo ci
+        //?}
     ) {
         PauseMenuPanel.render(graphics, (Screen) (Object) this);
     }

@@ -9,7 +9,12 @@ import gg.veyra.client.VeyraCosmeticsConfig
 import java.awt.image.BufferedImage
 
 //? if > 1.8.9 {
+//? if >= 26.4 {
+/*import gg.veyra.client.utils.DynamicTexture
+import gg.veyra.client.utils.register
+*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture
+//?}
 import gg.veyra.client.render.NativeImage
 import gg.veyra.client.utils.copyFrameInto
 //?} else {

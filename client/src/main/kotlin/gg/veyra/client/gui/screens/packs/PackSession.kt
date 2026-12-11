@@ -28,7 +28,11 @@ import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.server.packs.repository.Pack
 import net.minecraft.server.packs.repository.PackDetector
 import net.minecraft.server.packs.repository.PackSource
+//? if >= 26.4 {
+/*import net.minecraft.world.level.validation.ContentValidationException
+*///?} else {
 import net.minecraft.world.level.validation.ForbiddenSymlinkInfo
+//?}
 import gg.veyra.mixin.client.access.PackEntryAccessor
 import gg.veyra.mixin.client.access.PackModelAccessor
 import gg.veyra.mixin.client.access.PackSelectionScreenAccessor
@@ -791,7 +795,11 @@ internal class PackSession(initial: PackSelectionScreen) {
         val mc = Minecraft.getInstance()
         val candidates = ArrayList<Path>(files.size)
         val leftover = LinkedHashSet(files)
+        //? if >= 26.4 {
+        /*val issues = ArrayList<Path>()
+        *///?} else {
         val issues = ArrayList<ForbiddenSymlinkInfo>()
+        //?}
         val detector = object : PackDetector<Path>(mc.directoryValidator()) {
             override fun createZipPack(content: Path): Path = content
 
@@ -799,10 +807,18 @@ internal class PackSession(initial: PackSelectionScreen) {
         }
         for (path in files) {
             try {
+                //? if >= 26.4 {
+                /*val candidate = detector.detectPackResources(path) ?: continue
+                *///?} else {
                 val candidate = detector.detectPackResources(path, issues) ?: continue
+                //?}
                 candidates.add(candidate)
                 leftover.remove(candidate)
             } catch (_: IOException) {
+            //? if >= 26.4 {
+            /*} catch (_: ContentValidationException) {
+                issues.add(path)
+            *///?}
             }
         }
         if (issues.isNotEmpty()) {

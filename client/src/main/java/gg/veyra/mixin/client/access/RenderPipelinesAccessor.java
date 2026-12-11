@@ -1,6 +1,6 @@
 package gg.veyra.mixin.client.access;
 
-//? if >= 1.21.5 {
+//? if >= 1.21.5 && < 26.4 {
 //? if >= 26.3 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 //?} else {

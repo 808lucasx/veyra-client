@@ -5,7 +5,9 @@ import net.minecraft.client.gui.components.SpriteIconButton;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-//? if >= 1.21.9 {
+//? if >= 26.4 {
+/*import net.minecraft.client.gui.components.ScaledWidgetSprites;
+*///?} elif >= 1.21.9 {
 import net.minecraft.client.gui.components.WidgetSprites;
 //?} else {
 /*import net.minecraft.resources.ResourceLocation;
@@ -13,7 +15,10 @@ import net.minecraft.client.gui.components.WidgetSprites;
 
 @Mixin(SpriteIconButton.class)
 public interface SpriteIconButtonAccessor {
-    //? if >= 1.21.9 {
+    //? if >= 26.4 {
+    /*@Accessor("sprite")
+    ScaledWidgetSprites veyra$scaledSprite();
+    *///?} elif >= 1.21.9 {
     @Accessor("sprite")
     WidgetSprites veyra$sprite();
     //?} else {
@@ -21,10 +26,12 @@ public interface SpriteIconButtonAccessor {
     ResourceLocation veyra$sprite();
     *///?}
 
+    //? if < 26.4 {
     @Accessor("spriteWidth")
     int veyra$spriteWidth();
 
     @Accessor("spriteHeight")
     int veyra$spriteHeight();
+    //?}
 }
 //?}

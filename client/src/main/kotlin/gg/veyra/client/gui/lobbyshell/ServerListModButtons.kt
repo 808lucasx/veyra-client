@@ -1,5 +1,8 @@
 package gg.veyra.client.gui.lobbyshell
 
+//? if > 1.8.9
+import gg.veyra.client.utils.shown
+
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen
@@ -117,7 +120,7 @@ internal object ServerListModButtons {
     private fun read(screen: JoinMultiplayerScreen): List<Found> {
         val own = ownWidgets(screen)
         return screen.children().filterIsInstance<AbstractButton>()
-            .filter { it.visible && (it.message.contents as? TranslatableContents)?.key !in VANILLA_KEYS }
+            .filter { it.shown && (it.message.contents as? TranslatableContents)?.key !in VANILLA_KEYS }
             .mapNotNull { button ->
                 val handler = (button as? Button)?.let { (it as ButtonAccessor).`veyra$onPress`() }
                 val mod = PauseModSource.of(button.javaClass, handler?.javaClass)

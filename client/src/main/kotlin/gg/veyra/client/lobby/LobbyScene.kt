@@ -1103,6 +1103,8 @@ object LobbyScene {
             ServerLinks.EMPTY,
             emptyMap(),
             false,
+            //? if >= 26.4
+            //net.minecraft.commands.SuggestionBox.EMPTY,
         )
         //?}
         val listener = LobbyCompat.quietly { ClientPacketListener(mc, LobbyCompat.offlineConnection(), cookie) }
@@ -1134,8 +1136,10 @@ object LobbyScene {
             //? if < 1.21.4
             /*mc::getProfiler,*/
             LobbyCompat.levelSink(mc),
+            //? if < 26.4 {
             false,
             0L,
+            //?}
             //? if >= 1.21.4
             63,
         )
@@ -1303,7 +1307,7 @@ object LobbyScene {
                     if (native) factory.blockCodec.parse(NbtOps.INSTANCE, it).getOrThrow() else LobbySnapshot.foreignBlocks(it, factory.emptyBlocks(), blockLookup)
                 } ?: factory.emptyBlocks()
                 val biomeTag = LobbySnapshot.knownBiomes(section.getCompoundOrEmpty("biomes"), biomeLookup)
-                val biomes = factory.biomeCodec.parse(NbtOps.INSTANCE, biomeTag).getOrThrow()
+                val biomes = factory.sectionBiomes(factory.biomeCodec.parse(NbtOps.INSTANCE, biomeTag).getOrThrow())
                 sections[index] = LevelChunkSection(states, biomes)
                 light += Triple(sectionY, LobbySnapshot.readLight(section, "block_light"), LobbySnapshot.readLight(section, "sky_light"))
             }

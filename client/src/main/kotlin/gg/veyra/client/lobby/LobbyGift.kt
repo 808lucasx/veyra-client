@@ -1312,8 +1312,12 @@ object LobbyGift {
         level.addAlwaysVisibleParticle(ParticleTypes.POOF, x, y, z, vx, vy, vz)
 
     internal fun sound(open: Boolean) {
+        //? if >= 26.4 {
+        /*val event = if (open) SoundEvents.BOOK_PAGE_TURN.value() else SoundEvents.BOOK_PUT
+        *///?} else {
         val event = if (open) SoundEvents.BOOK_PAGE_TURN else SoundEvents.BOOK_PUT
-        Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(event, if (open) OPEN_PITCH else CLOSE_PITCH, VOLUME))
+        //?}
+        Minecraft.getInstance().soundManager.play(gg.veyra.client.utils.uiSound(event, if (open) OPEN_PITCH else CLOSE_PITCH, VOLUME))
     }
     //?} else {
     /*private fun aspect(): Double = Minecraft.getInstance().let { it.width.toDouble() / it.height.coerceAtLeast(1) }
@@ -1336,7 +1340,7 @@ object LobbyGift {
     }
 
     internal fun sound(open: Boolean) {
-        val sound = SimpleSoundInstance.forUI(Identifier("dig.cloth"), if (open) OPEN_PITCH else CLOSE_PITCH, VOLUME)
+        val sound = SimpleSoundInstance.forUI(Identifier.fromNamespaceAndPath("dig.cloth"), if (open) OPEN_PITCH else CLOSE_PITCH, VOLUME)
         Minecraft.getInstance().soundManager.play(sound)
     }
     *///?}

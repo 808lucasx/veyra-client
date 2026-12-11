@@ -519,9 +519,9 @@ object LobbyHerobrine {
     private fun rumble() {
         runCatching {
             //? if > 1.8.9 {
-            Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(SoundEvents.AMBIENT_CAVE.value(), CAVE_PITCH, CAVE_VOLUME))
+            Minecraft.getInstance().soundManager.play(gg.veyra.client.utils.uiSound(SoundEvents.AMBIENT_CAVE.value(), CAVE_PITCH, CAVE_VOLUME))
             //?} else {
-            /*Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(Identifier("ambient.cave.cave"), CAVE_PITCH, CAVE_VOLUME))
+            /*Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(Identifier.fromNamespaceAndPath("ambient.cave.cave"), CAVE_PITCH, CAVE_VOLUME))
             *///?}
         }
     }

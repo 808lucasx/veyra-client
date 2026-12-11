@@ -271,7 +271,7 @@ object LobbySnapshot {
                     if (!copy.section.hasOnlyAir()) {
                         put("blocks", factory.blockCodec.encodeStart(NbtOps.INSTANCE, copy.section.states).getOrThrow())
                     }
-                    put("biomes", factory.biomeCodec.encodeStart(NbtOps.INSTANCE, copy.section.biomes).getOrThrow())
+                    put("biomes", factory.biomeCodec.encodeStart(NbtOps.INSTANCE, factory.noiseBiomes(copy.section.biomes)).getOrThrow())
                     putLight("block_light", copy.blockLight)
                     putLight("sky_light", copy.skyLight)
                 },

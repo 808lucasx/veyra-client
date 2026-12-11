@@ -69,10 +69,18 @@ class DisconnectedShellScreen(shell: ScreenShell, val vanilla: DisconnectedScree
     }
 
     //? if >= 26.1 {
+    //? if >= 26.4 {
+    /*override fun extractRenderState(ctx: GuiGraphicsExtractor) {
+    *///?} else {
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
+    //?}
         if (shell == ScreenShell.Lobby) LobbyScene.start()
         hold.frame()
+        //? if >= 26.4 {
+        /*super.extractRenderState(ctx)
+        *///?} else {
         super.extractRenderState(ctx, mouseX, mouseY, tickDelta)
+        //?}
         hold.veil(ctx, width, height)
     }
     //?} else {

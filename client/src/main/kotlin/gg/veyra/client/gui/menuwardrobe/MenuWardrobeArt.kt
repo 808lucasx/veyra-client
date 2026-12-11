@@ -21,7 +21,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import net.minecraft.client.Minecraft
+//? if >= 26.4 {
+/*import gg.veyra.client.utils.DynamicTexture
+import gg.veyra.client.utils.register
+*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture
+//?}
 //? if >= 1.21.10
 import net.minecraft.core.ClientAsset
 import net.minecraft.resources.Identifier

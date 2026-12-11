@@ -199,6 +199,30 @@ if (isOrnithe) {
     }
 }
 
+// 26.4 rebuilt pipeline compilation, so nameplate effects use NameplateMaterialBackendStub there and the
+// lobby skips its Sodium terrain shader (Sodium 0.9 replaced the OIT pipeline sets it hooks)
+if (stonecutter.current.parsed >= "26.4") {
+    sourceSets.main {
+        val excluded = listOf(
+            "**/nameplate/material/NameplateMaterialBackend.kt",
+            "**/mixin/client/nameplate/MixinNameplateMaterialDraw.java",
+            "**/mixin/client/nameplate/MixinNameplatePack*.java",
+            "**/mixin/client/nameplate/NameplatePipelineCache*.java",
+            "**/mixin/compat/sodium/MixinShaderChunkRendererPipelineLobby.java",
+        )
+        java.exclude(excluded)
+        kotlin.exclude(excluded)
+    }
+}
+
+if (optionalProperty("deps.wwaypoints") == null) {
+    sourceSets.main {
+        val excluded = listOf("**/mixin/compat/wwaypoints/**")
+        java.exclude(excluded)
+        kotlin.exclude(excluded)
+    }
+}
+
 if (optionalProperty("deps.iris") == null) {
     sourceSets.main {
         val excluded = listOf("**/compat/iris/**")
@@ -413,7 +437,9 @@ dependencies {
     }
 
     optionalProperty("deps.polynametag")?.let {
-        modCompileOnly("org.polyfrost:polynametag-$mcVersion:$it") { isTransitive = false }
+        // PolyNametag's API is the same on every version; reuse an older build where none is published yet
+        val nametagMc = optionalProperty("deps.polynametag_mc") ?: mcVersion
+        modCompileOnly("org.polyfrost:polynametag-$nametagMc:$it") { isTransitive = false }
     }
 
     compileOnly("maven.modrinth:debugify:26.2.0.0") { isTransitive = false }

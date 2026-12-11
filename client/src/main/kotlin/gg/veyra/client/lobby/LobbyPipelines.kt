@@ -2,7 +2,16 @@ package gg.veyra.client.lobby
 
 //? if > 1.8.9 {
 //? if >= 1.21.5 {
-//? if >= 26.3 {
+//? if >= 26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.renderpearl.api.pipeline.BlendFunction
+import com.mojang.renderpearl.api.pipeline.ColorTargetState
+import com.mojang.renderpearl.api.pipeline.DepthStencilState
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
+import net.minecraft.client.renderer.RenderPassLayouts
+import net.minecraft.client.renderer.pipeline.RenderPipelines
+import net.minecraft.client.renderer.pipeline.variant.TerrainRenderPipelineVariant
+*///?} elif >= 26.3 {
 import com.mojang.renderpearl.api.pipeline.BlendFunction
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
 import com.mojang.renderpearl.api.pipeline.RenderPipeline
@@ -23,6 +32,7 @@ import net.minecraft.client.renderer.BindGroupLayouts
 *///?}
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer
 import net.minecraft.resources.Identifier
+//? if < 26.4
 import gg.veyra.mixin.client.access.RenderPipelinesAccessor
 import java.util.concurrent.ConcurrentHashMap
 
@@ -37,7 +47,9 @@ object LobbyPipelines {
         if (pipeline in failed) return false
         if (!RenderSystem.isOnRenderThread()) return true
         val result = runCatching {
-            //? if >= 26.3 {
+            //? if >= 26.4 {
+            /*RenderSystem.getCompiledPipelineNullable(pipeline, RenderPassLayouts.COLOR_DEPTH.subpass(0)) != null
+            *///?} elif >= 26.3 {
             RenderSystem.getCompiledPipelineNullable(pipeline) != null
             //?} else {
             /*RenderSystem.getDevice().precompilePipeline(pipeline).isValid
@@ -62,6 +74,33 @@ object LobbyPipelines {
     private val HOLOGRAM = Identifier.fromNamespaceAndPath("veyra", "core/lobby_hologram")
 
     private fun pipeline(name: String, multiDraw: Boolean, cutout: Float?, translucent: Boolean): RenderPipeline {
+        //? if >= 26.4 {
+        /*val variant = when {
+            translucent -> TerrainRenderPipelineVariant.TRANSLUCENT
+            cutout != null -> TerrainRenderPipelineVariant.CUTOUT
+            else -> TerrainRenderPipelineVariant.SOLID
+        }
+        val texel = BindGroupLayouts.TERRAIN_VERTEX_TEXEL_FORMAT.blockSize()
+        val builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withBindGroupLayout(BindGroupLayouts.FOG)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withDepthStencilState(DepthStencilState.DEFAULT)
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.TERRAIN_INFO)
+            .withShaderDefine("PER_FACE_INCREMENT", variant.vertexFaceSize() / texel)
+            .withShaderDefine("PER_BAKED_FACE_INCREMENT", variant.vertexBakedFaceSize() / texel)
+            .withShaderDefine("PER_BAKED_FACE_VERTEX_INCREMENT", variant.vertexBakedFaceSize() / 4 / texel)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER2)
+            .withLocation(Identifier.fromNamespaceAndPath("veyra", "pipeline/lobby_$name"))
+            .withVertexShader(SHADER)
+            .withFragmentShader(SHADER)
+        if (multiDraw) {
+            builder.withVertexBinding(0, DefaultVertexFormat.CHUNK_DATA_INSTANCED).withShaderDefine("MULTIDRAW_TERRAIN")
+        } else {
+            builder.withBindGroupLayout(BindGroupLayouts.CHUNK_SECTION)
+        }
+        *///?} else {
         //? if >= 26.3 {
         val snippet = if (multiDraw) RenderPipelinesAccessor.`veyra$multidrawTerrainSnippet`() else RenderPipelinesAccessor.`veyra$terrainSnippet`()
         //?} else {
@@ -71,6 +110,7 @@ object LobbyPipelines {
             .withLocation(Identifier.fromNamespaceAndPath("veyra", "pipeline/lobby_$name"))
             .withVertexShader(SHADER)
             .withFragmentShader(SHADER)
+        //?}
         //? if >= 26.1 {
         builder.withColorTargetState(if (translucent) ColorTargetState(BlendFunction.TRANSLUCENT) else ColorTargetState.DEFAULT)
         //?} else {
@@ -100,7 +140,19 @@ object LobbyPipelines {
     }
 
     private val hologram by lazy {
+        //? if >= 26.4 {
+        /*val builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withDepthStencilState(DepthStencilState.DEFAULT)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER2)
+        *///?} else {
         val builder = RenderPipeline.builder(RenderPipelinesAccessor.`veyra$entitySnippet`())
+        //?}
+        builder
             .withLocation(Identifier.fromNamespaceAndPath("veyra", "pipeline/lobby_hologram"))
             .withVertexShader(HOLOGRAM)
             .withFragmentShader(HOLOGRAM)
@@ -146,6 +198,11 @@ object LobbyPipelines {
         }
         return pick(lobby, original)
     }
+
+    /** Lobby terrain replaces only the plain colour passes; OIT stages and wireframe keep vanilla's pipelines. */
+    @JvmStatic
+    fun select(layer: ChunkSectionLayer, multiDraw: Boolean, plain: Boolean, original: RenderPipeline): RenderPipeline =
+        if (plain) select(layer, multiDraw, original) else original
 }
 //?} else {
 /*import com.mojang.blaze3d.systems.RenderSystem

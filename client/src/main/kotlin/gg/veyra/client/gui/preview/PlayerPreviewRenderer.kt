@@ -390,6 +390,8 @@ object PlayerPreviewRenderer {
         mc.gameRenderer.featureRenderDispatcher().prepareFrame(storage).use { frame ->
             RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 { "veyra_preview" },
+                //? if >= 26.4
+                //net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH,
                 colorView,
                 Optional.empty(),
                 passDepthView,
@@ -482,7 +484,8 @@ object PlayerPreviewRenderer {
         /*RenderSystem.outputColorTextureOverride = colorView
         RenderSystem.outputDepthTextureOverride = depthView
         *///?}
-        //? if >= 26.1 {
+        //? if >= 26.4 {
+        //?} elif >= 26.1 {
         val scissor = RenderSystem.getScissorStateForRenderTypeDraws()
         val hadScissor = scissor.enabled()
         val scX = scissor.x(); val scY = scissor.y(); val scW = scissor.width(); val scH = scissor.height()
@@ -528,7 +531,7 @@ object PlayerPreviewRenderer {
             RenderSystem.restoreProjectionMatrix()
             savedLights?.let { RenderSystem.setShaderLights(it) }
             savedFog?.let { RenderSystem.setShaderFog(it) }
-            //? if >= 26.1 {
+            //? if >= 26.1 && < 26.4 {
             if (hadScissor) RenderSystem.enableScissorForRenderTypeDraws(scX, scY, scW, scH)
             //?}
         }
@@ -787,7 +790,12 @@ object PlayerPreviewRenderer {
         val size = w.toLong() * h.toLong() * pixelSize
         val offset = 0L
         val buffer = device.createBuffer({ "veyra_preview_readback" }, GpuBuffer.USAGE_MAP_READ or GpuBuffer.USAGE_COPY_DST, size)
+        //? if >= 26.4 {
+        /*device.createCommandEncoder().copyTextureToBuffer(colorTex, buffer, offset, 0)
+        RenderSystem.queueFencedTask {
+        *///?} else {
         device.createCommandEncoder().copyTextureToBuffer(colorTex, buffer, offset, Runnable {
+        //?}
             runCatching {
                 //? if >= 26.2 {
                 val mapped = buffer.map(true, false)
@@ -801,7 +809,11 @@ object PlayerPreviewRenderer {
                 }
             }.onFailure { LOG.error("[preview] readback failed", it) }
             buffer.close()
+        //? if >= 26.4 {
+        /*}
+        *///?} else {
         }, 0)
+        //?}
     }
     //?}
 

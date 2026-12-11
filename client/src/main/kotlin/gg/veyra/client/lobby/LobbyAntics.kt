@@ -90,9 +90,9 @@ object LobbyAntics {
 
     private fun chime() {
         //? if > 1.8.9 {
-        Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, CHIME_PITCH, CHIME_VOLUME))
+        Minecraft.getInstance().soundManager.play(gg.veyra.client.utils.uiSound(SoundEvents.PLAYER_LEVELUP, CHIME_PITCH, CHIME_VOLUME))
         //?} else {
-        /*Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(Identifier("random.levelup"), CHIME_PITCH, CHIME_VOLUME))
+        /*Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(Identifier.fromNamespaceAndPath("random.levelup"), CHIME_PITCH, CHIME_VOLUME))
         *///?}
     }
 

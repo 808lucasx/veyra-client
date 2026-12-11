@@ -205,7 +205,7 @@
     "client.access.AbstractWidgetAccessor",
     //? if > 1.8.9
     "client.access.ButtonAccessor",
-    //? if > 1.8.9
+    //? if > 1.8.9 && < 26.4
     "client.access.PauseScreenAccessor",
     //? if > 1.8.9
     "client.access.CameraAccessor",
@@ -253,7 +253,7 @@
     "client.access.RealmsClientAccessor",
     //? if > 1.8.9
     "client.access.ReportingContextAccessor",
-    //? if >= 1.21.5
+    //? if >= 1.21.5 && < 26.4
     "client.access.RenderPipelinesAccessor",
     "client.access.ScreenAccessor",
     //? if > 1.8.9 && < 1.21.11
@@ -420,13 +420,13 @@
     "client.nameplate.render.MixinDisplayTagState",
     //? if > 1.8.9
     "client.nameplate.render.MixinDisplayTag",
-    //? if >= 1.21.5
+    //? if >= 1.21.5 && < 26.4
     "client.nameplate.MixinNameplateMaterialDraw",
     //? if = 26.2
     //"client.nameplate.MixinNameplatePreparedType",
-    //? if >= 26.3
+    //? if = 26.3
     "client.nameplate.NameplatePipelineCacheAccessor",
-    //? if >= 26.3
+    //? if = 26.3
     "client.nameplate.NameplatePipelineCacheMapAccessor",
     //? if >= 1.21.5 && < 26.3
     //"client.nameplate.NameplateGlPipelinesAccessor",
@@ -434,9 +434,9 @@
     //"client.nameplate.NameplateDeviceBackendAccessor",
     //? if = 26.2
     //"client.nameplate.NameplateVulkanPipelinesAccessor",
-    //? if >= 1.21.5
+    //? if >= 1.21.5 && < 26.4
     "client.nameplate.MixinNameplatePackEncoder",
-    //? if >= 26.3
+    //? if = 26.3
     "client.nameplate.MixinNameplatePackPipeline",
     //? if > 1.8.9 && < 1.21.5
     //"client.nameplate.MixinNameplatePackVertexBuffer",
@@ -532,7 +532,7 @@
     //"compat.sodium.MixinShaderChunkRendererLobby",
     //? if sodium && < 26.2
     //"compat.sodium.MixinShaderLoaderLobby",
-    //? if >= 26.2
+    //? if >= 26.2 && < 26.4
     "compat.sodium.MixinShaderChunkRendererPipelineLobby",
     //? if > 1.8.9
     "compat.sodium.MixinSodiumConfigBuilder",
@@ -552,17 +552,17 @@
     "compat.waveycapes.MixinCustomCapeRenderLayer",
     //? if > 1.8.9
     "compat.waveycapes.MixinPlayerWrapper",
-    //? if > 1.8.9
+    //? if wwaypoints
     "compat.wwaypoints.MixinLocalPlayer",
-    //? if > 1.8.9
+    //? if wwaypoints
     "compat.wwaypoints.MixinServerFeaturePolicy",
-    //? if > 1.8.9
+    //? if wwaypoints
     "compat.wwaypoints.ServerFeaturePolicyInvoker",
-    //? if > 1.8.9
+    //? if wwaypoints
     "compat.wwaypoints.MixinSharingLiveConnection",
-    //? if > 1.8.9
+    //? if wwaypoints
     "compat.wwaypoints.MixinToggleSneakService",
-    //? if > 1.8.9
+    //? if wwaypoints
     "compat.wwaypoints.MixinUiToast",
     //? if = 1.8.9
     //"client.network.MixinPlayerManager",

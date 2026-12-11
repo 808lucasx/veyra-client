@@ -2,6 +2,9 @@
 
 package gg.veyra.client.gui
 
+//? if > 1.8.9
+import gg.veyra.client.utils.shown
+
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
@@ -297,7 +300,7 @@ object PauseMenuPanel {
         for (proxy in proxies) {
             val id = runCatching { proxy.javaClass.getMethod("getEssentialId").invoke(proxy) as String }.getOrNull()
             if (id !in ESSENTIAL_LEFT_SIDE_BAR) continue
-            proxy.visible = false
+            proxy.shown = false
             proxy.active = false
         }
     }
@@ -306,7 +309,7 @@ object PauseMenuPanel {
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
             if (screen !is PauseScreen || !screen.showsPauseMenu() || !vanillaMenuShown()) return@register
             val (essentialProxies, menuButtons) = screen.children().filterIsInstance<AbstractButton>()
-                .filter { it.visible }
+                .filter { it.shown }
                 .partition(::drawnElsewhere)
             val menuLeft = menuButtons.minOfOrNull { it.x } ?: return@register
             val menuRight = menuButtons.maxOf { it.x + it.width }
@@ -347,9 +350,13 @@ object PauseMenuPanel {
                 return@register
             }
             // render-only, so it draws and highlights like the buttons around it but never gets the click or its sound
-            playtimeButtons[screen] = access.veyraAddRenderableOnly(
-                Button.builder(Component.literal(playtimeLabel())) {}.bounds(playtimeX, layout.playtimeY, layout.width, BUTTON_HEIGHT).build(),
-            )
+            val playtime = Button.builder(Component.literal(playtimeLabel())) {}.bounds(playtimeX, layout.playtimeY, layout.width, BUTTON_HEIGHT).build()
+            //? if >= 26.4 {
+            /*access.veyraRenderables().add(playtime)
+            *///?} else {
+            access.veyraAddRenderableOnly(playtime)
+            //?}
+            playtimeButtons[screen] = playtime
         }
     }
     //?} else {
@@ -499,8 +506,8 @@ object PauseMenuPanel {
         //? if > 1.8.9 {
         val window = mc.window
         return MouseState(
-            (mc.mouseHandler.xpos() / window.screenWidth.coerceAtLeast(1)).toFloat(),
-            (mc.mouseHandler.ypos() / window.screenHeight.coerceAtLeast(1)).toFloat(),
+            (gg.veyra.client.utils.rawMouseX() / window.screenWidth.coerceAtLeast(1)).toFloat(),
+            (gg.veyra.client.utils.rawMouseY() / window.screenHeight.coerceAtLeast(1)).toFloat(),
             leftButtonDown,
         )
         //?} else {

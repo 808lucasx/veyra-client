@@ -105,9 +105,17 @@ class VeyraPauseScreen(
     }
 
     //? if >= 26.1 {
+    //? if >= 26.4 {
+    /*override fun extractBackground(ctx: GuiGraphicsExtractor) {
+    *///?} else {
     override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
+    //?}
         keepUp()
+        //? if >= 26.4 {
+        /*super.extractBackground(ctx)
+        *///?} else {
         super.extractBackground(ctx, mouseX, mouseY, tickDelta)
+        //?}
     }
     //?} elif > 1.8.9 {
     /*override fun renderBackground(ctx: GuiGraphics, mouseX: Int, mouseY: Int, tickDelta: Float) {

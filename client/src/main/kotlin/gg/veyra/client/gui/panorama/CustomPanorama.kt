@@ -5,7 +5,12 @@ import gg.veyra.libs.ktor.client.plugins.timeout
 import gg.veyra.libs.ktor.client.request.get
 import gg.veyra.libs.ktor.client.statement.bodyAsBytes
 import net.minecraft.client.Minecraft
+//? if >= 26.4 {
+/*import gg.veyra.client.utils.DynamicTexture
+import gg.veyra.client.utils.register
+*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture
+//?}
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.ResourceManager
 import org.apache.logging.log4j.LogManager
@@ -217,7 +222,14 @@ object CustomPanorama {
         val loaded = ClientPlatform.runOnMainSync {
             val textureManager = Minecraft.getInstance().textureManager
             runCatching {
+                //? if >= 26.4 {
+                /*val cubeMap = DiskCubeMapTexture(dir)
+                cubeMap.preload()
+                textureManager.registerProvider(CUBE_MAP_ID, cubeMap)
+                textureManager.getTexture(CUBE_MAP_ID)
+                *///?} else {
                 textureManager.registerAndLoad(CUBE_MAP_ID, DiskCubeMapTexture(CUBE_MAP_ID, dir))
+                //?}
                 cubeMapReady = true
 
                 val overlay = dir.resolve(OVERLAY_FILE)

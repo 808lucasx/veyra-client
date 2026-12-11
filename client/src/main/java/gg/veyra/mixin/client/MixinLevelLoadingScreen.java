@@ -80,7 +80,11 @@ public abstract class MixinLevelLoadingScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
+        //? if >= 26.4 {
+        /*CallbackInfo ci
+        *///?} else {
         int mouseX, int mouseY, float tickDelta, CallbackInfo ci
+        //?}
     ) {
         TerrainCard.Claim card = veyra$card;
         //? if >= 1.21.9 {
@@ -120,7 +124,11 @@ public abstract class MixinLevelLoadingScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
+        //? if >= 26.4 {
+        /*CallbackInfo ci
+        *///?} else {
         int mouseX, int mouseY, float tickDelta, CallbackInfo ci
+        //?}
     ) {
         if (!MainMenuReplacement.enabled() || Mods.INSTANCE.getSmoothLoadingScreen()) return;
         //? if >= 1.21.9 {

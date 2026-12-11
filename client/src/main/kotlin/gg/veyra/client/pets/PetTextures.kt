@@ -6,7 +6,12 @@ import gg.veyra.VeyraConstants
 import java.util.concurrent.ConcurrentHashMap
 
 //? if > 1.8.9 {
+//? if >= 26.4 {
+/*import gg.veyra.client.utils.DynamicTexture
+import gg.veyra.client.utils.register
+*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture
+//?}
 import gg.veyra.client.render.NativeImage
 //?} else {
 /*import net.minecraft.client.render.texture.DynamicTexture

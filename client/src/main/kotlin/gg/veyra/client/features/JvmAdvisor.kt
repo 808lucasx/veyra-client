@@ -9,7 +9,7 @@ import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import gg.veyra.client.VeyraConfig
 import gg.veyra.client.gui.RamGuideScreen
 import gg.veyra.client.utils.ClientPlatform
-//? if > 1.8.9 {
+//? if > 1.8.9 && < 26.4 {
 import oshi.SystemInfo
 import oshi.hardware.GlobalMemory
 import oshi.util.platform.mac.SysctlUtil
@@ -295,7 +295,7 @@ object JvmAdvisor {
     private fun isZgc(): Boolean =
         ManagementFactory.getGarbageCollectorMXBeans().any { it.name.startsWith("ZGC") }
 
-    //? if > 1.8.9 {
+    //? if > 1.8.9 && < 26.4 {
     private fun hostMemory(): HostMemory? = runCatching {
         val mb = 1024L * 1024L
         val memory = SystemInfo().hardware.memory

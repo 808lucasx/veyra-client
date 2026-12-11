@@ -180,7 +180,11 @@ internal object PackBridges {
 
     private fun press(button: Button) {
         //? if >= 1.21.10 {
+        //? if >= 26.4 {
+        /*runCatching { button.onPress(KeyEvent(InputConstants.KEY_RETURN, 0, 0, false)) }
+        *///?} else {
         runCatching { button.onPress(KeyEvent(InputConstants.KEY_RETURN, 0, 0)) }
+        //?}
         //?} else {
         /*runCatching { button.onPress() }
         *///?}

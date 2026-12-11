@@ -21,9 +21,10 @@ import gg.veyra.libs.ktor.http.ContentType
 import gg.veyra.libs.ktor.http.contentType
 import gg.veyra.libs.ktor.http.isSuccess
 import gg.veyra.privacy.PrivacyConsent
-//? if > 1.8.9 {
+//? if > 1.8.9 && < 26.4 {
 import oshi.SystemInfo
-//?} else {
+//?}
+//? if = 1.8.9 {
 /*import net.minecraft.client.options.GameOptions
 *///?}
 import com.sun.management.OperatingSystemMXBean
@@ -189,7 +190,7 @@ object PerfTelemetry {
         )
     }
 
-    //? if > 1.8.9 {
+    //? if > 1.8.9 && < 26.4 {
     private fun cpuName(): String? = runCatching { SystemInfo().hardware.processor.processorIdentifier.name.trim() }.getOrNull()
     //?} else {
     /*private fun cpuName(): String? = System.getenv("PROCESSOR_IDENTIFIER")

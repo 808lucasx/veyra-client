@@ -57,7 +57,32 @@ import net.minecraft.world.level.block.Blocks
 //? if >= 1.21.10 {
 class LobbyContainers(private val factory: PalettedContainerFactory) {
     val blockCodec: Codec<PalettedContainer<BlockState>> get() = factory.blockStatesContainerCodec()
+    //? if >= 26.4 {
+    /*/** Scenes store biomes at the classic 4x4x4 noise resolution; 26.4 sections hold one per block. */
+    val biomeCodec: Codec<PalettedContainerRO<Holder<Biome>>> get() = factory.noiseBiomeContainerCodec()
+
+    fun sectionBiomes(noise: PalettedContainerRO<Holder<Biome>>): PalettedContainerRO<Holder<Biome>> {
+        val full = factory.createForBiomes()
+        for (y in 0 until 16) for (z in 0 until 16) for (x in 0 until 16) {
+            full.getAndSetUnchecked(x, y, z, noise.get(x shr 2, y shr 2, z shr 2))
+        }
+        return full
+    }
+
+    fun noiseBiomes(section: PalettedContainerRO<Holder<Biome>>): PalettedContainerRO<Holder<Biome>> {
+        val noise = factory.createForNoiseBiomes()
+        for (y in 0 until 4) for (z in 0 until 4) for (x in 0 until 4) {
+            noise.getAndSetUnchecked(x, y, z, section.get(x shl 2, y shl 2, z shl 2))
+        }
+        return noise
+    }
+    *///?} else {
     val biomeCodec: Codec<PalettedContainerRO<Holder<Biome>>> get() = factory.biomeContainerCodec()
+
+    fun sectionBiomes(noise: PalettedContainerRO<Holder<Biome>>) = noise
+
+    fun noiseBiomes(section: PalettedContainerRO<Holder<Biome>>) = section
+    //?}
 
     fun emptyBlocks(): PalettedContainer<BlockState> = factory.createForBlockStates()
 
@@ -74,6 +99,10 @@ class LobbyContainers(private val factory: PalettedContainerFactory) {
         PalettedContainer(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES)
 
     fun emptySection() = LevelChunkSection(biomes)
+
+    fun sectionBiomes(noise: PalettedContainerRO<Holder<Biome>>) = noise
+
+    fun noiseBiomes(section: PalettedContainerRO<Holder<Biome>>) = section
 
     private fun plains(): Holder<Biome> = biomes.getHolderOrThrow(Biomes.PLAINS)
 }
@@ -121,9 +150,9 @@ object LobbyCompat {
 
     fun removeEntity(level: ClientLevel, entity: Entity) = level.removeEntity(entity.id, Entity.RemovalReason.DISCARDED)
 
-    fun mouseX(mc: Minecraft): Double = mc.mouseHandler.xpos()
+    fun mouseX(mc: Minecraft): Double = gg.veyra.client.utils.rawMouseX()
 
-    fun mouseY(mc: Minecraft): Double = mc.mouseHandler.ypos()
+    fun mouseY(mc: Minecraft): Double = gg.veyra.client.utils.rawMouseY()
 
     fun sectionsDone(mc: Minecraft): Boolean = mc.levelRenderer.hasRenderedAllSections() && levelSink(mc).countRenderedSections() > 0
 

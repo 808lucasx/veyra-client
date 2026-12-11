@@ -199,7 +199,11 @@ class VeyraOnboardingScreen :
 
     override fun renderBackground(ctx: GuiGraphics, mouseX: Int, mouseY: Int, tickDelta: Float) = Unit
     *///?} else {
+    //? if >= 26.4 {
+    /*override fun extractRenderState(ctx: GuiGraphicsExtractor) {
+    *///?} else {
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
+    //?}
         if (MenuPanorama.panoramaReady()) {
             Minecraft.getInstance().gameRenderer
                 //? if >= 26.2 {
@@ -212,11 +216,19 @@ class VeyraOnboardingScreen :
         }
         ctx.blurBeforeThisStratum()
         MenuBackgroundPass.renderInline(ctx)
+        //? if >= 26.4 {
+        /*super.extractRenderState(ctx)
+        *///?} else {
         super.extractRenderState(ctx, mouseX, mouseY, tickDelta)
+        //?}
         StartupAccessibility.frame()
     }
 
+    //? if >= 26.4 {
+    /*override fun extractBackground(ctx: GuiGraphicsExtractor) = Unit
+    *///?} else {
     override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) = Unit
+    //?}
     //?}
 
     @Composable

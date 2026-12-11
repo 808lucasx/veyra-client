@@ -11,6 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 //? if > 1.8.9 {
 import net.minecraft.client.DeltaTracker;
+//? if >= 26.4
+//import net.minecraft.client.Minecraft;
 //?}
 
 //? if >= 26.2 {
@@ -37,7 +39,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public class MixinPingHud {
     //? if >= 26.1 {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
+    //? if >= 26.4 {
+    /*private void veyra$drawPings(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        DeltaTracker deltaTracker = Minecraft.getInstance().getDeltaTracker();
+    *///?} else {
     private void veyra$drawPings(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
         PingMarkers.render(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
         PingInput.renderHint(graphics);
         DuoEmoteHud.render(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));

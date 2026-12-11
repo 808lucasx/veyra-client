@@ -160,7 +160,11 @@ public class MixinAvatarRenderer {
     *///?}
 
     //? if >= 1.21.10 {
+    //? if >= 26.4 {
+    /*@Inject(method = "submitHand", at = @At("RETURN"))
+    *///?} else {
     @Inject(method = "renderHand", at = @At("RETURN"))
+    //?}
     private void veyra$drawHandCosmetics(
         CallbackInfo ci,
         @Local(argsOnly = true) PoseStack poseStack,

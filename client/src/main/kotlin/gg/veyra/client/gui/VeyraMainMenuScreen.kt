@@ -175,13 +175,25 @@ class VeyraMainMenuScreen :
     override fun renderBackground(ctx: GuiGraphics, mouseX: Int, mouseY: Int, tickDelta: Float) {
     }
     *///?} elif >= 26.1 {
+    //? if >= 26.4 {
+    /*override fun extractRenderState(ctx: GuiGraphicsExtractor) {
+    *///?} else {
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
+    //?}
         syncGuiScaleState()
         MenuPanorama.drawMenuPanorama(ctx, width, height)
+        //? if >= 26.4 {
+        /*super.extractRenderState(ctx)
+        *///?} else {
         super.extractRenderState(ctx, mouseX, mouseY, tickDelta)
+        //?}
     }
 
+    //? if >= 26.4 {
+    /*override fun extractBackground(ctx: GuiGraphicsExtractor) {
+    *///?} else {
     override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
+    //?}
     }
     //?}
 
