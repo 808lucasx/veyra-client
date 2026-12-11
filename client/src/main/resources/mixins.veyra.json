@@ -163,6 +163,7 @@
     //"client.MixinOptionsScreen",
     //? if = 1.8.9
     //"client.MixinOptionsScreenButton",
+    "client.MixinSkinCustomizationScreen",
     "client.MixinOnlineServerEntry",
     "client.ping.MixinPingHud",
     "client.ping.MixinPingPick",
