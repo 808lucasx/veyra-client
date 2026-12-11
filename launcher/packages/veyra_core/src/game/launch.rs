@@ -11,13 +11,15 @@ use tokio::process::Command;
 
 use crate::ClusterStage;
 use crate::LauncherResult;
-use crate::clusters::Cluster;
+use crate::clusters::{Cluster, DirTarget};
 use crate::game::diagnosis::{CrashDiagnosis, CrashWatch};
 use crate::game::mod_problems::{
     InstalledJar, attach_bundled, attach_jar, has_unmatched, has_unmatched_missing,
 };
 use crate::game::session::SessionRecorder;
-use crate::game::shared_dir::{cluster_mods, jar_bundled_mod_ids, jar_mod_id};
+use crate::game::shared_dir::{
+    cluster_mods, jar_bundled_mod_ids, jar_mod_id, leave_shared_folder,
+};
 use crate::game::tail::spawn_log_tail;
 use crate::game::{DirBusy, GameError};
 use crate::settings::GameSettingsProfile;
@@ -25,6 +27,7 @@ use crate::state::{LauncherServices, LauncherState};
 use veyra_auth::MinecraftAccount;
 use veyra_common::domain::GameLoader;
 use veyra_common::paths;
+use veyra_db::dao::applied_migration as migration_dao;
 use veyra_content::bundles::BUNDLE_APPLY_BUDGET;
 use veyra_discord::Presence;
 use veyra_events::{CrashModIssue, CrashRemedy, GroupedProgressSession, LaunchStage};
@@ -149,6 +152,7 @@ async fn start(
     }
 
     let existing = state.clusters.get(cluster_id).await?;
+    let existing = give_own_folder(state, existing).await;
     if let Some(group) = existing.missing_shared_group() {
         return Err(GameError::SharedFolderMissing(group).into());
     }
@@ -1427,5 +1431,109 @@ mod jvm_arg_tests {
         assert_eq!(jvm_args_with(None, Some("-Da=1")), "-Da=1");
         assert_eq!(jvm_args_with(Some("-Xss2m"), None), "-Xss2m");
         assert_eq!(jvm_args_with(None, None), "");
+    }
+}
+
+/// Veyra's own installs used to share one game folder, so 1.8.9 and 26.x overwrote each
+/// other's `options.txt` and mod configs. Each one moves to its own folder once, starting
+/// from the shared folder's settings and servers (not its worlds). An install the player
+/// later puts back in the shared folder stays there.
+async fn give_own_folder(state: &Arc<LauncherState>, cluster: Cluster) -> Cluster {
+    if cluster.user_created
+        || cluster.is_isolated()
+        || cluster.uses_dedicated_dir()
+        || cluster.dir_target != DirTarget::Shared(None)
+    {
+        return cluster;
+    }
+    let db = &state.services.db;
+    let migration = format!("own-game-folder-v1:{}", cluster.id);
+    if migration_dao::is_applied(db, &migration)
+        .await
+        .unwrap_or(true)
+    {
+        return cluster;
+    }
+
+    if let Err(err) = state
+        .clusters
+        .set_dir_target(cluster.id, &DirTarget::Dedicated, false)
+        .await
+    {
+        tracing::warn!(cluster_id = cluster.id, error = %err, "could not give the install its own folder");
+        return cluster;
+    }
+    let moved = state.clusters.get(cluster.id).await.unwrap_or(cluster);
+    if let Ok(dir) = moved.dir()
+        && let Err(err) = leave_shared_folder(&state.services, &moved, &dir, None).await
+    {
+        tracing::warn!(cluster_id = moved.id, error = %err, "could not move the install's packs out of the shared folder");
+        state
+            .clusters
+            .set_dir_target(moved.id, &DirTarget::Shared(None), false)
+            .await
+            .ok();
+        return state.clusters.get(moved.id).await.unwrap_or(moved);
+    }
+    if let Err(err) = state
+        .clusters
+        .sync_from_shared(moved.id, None, false, |_, _, _| {})
+        .await
+    {
+        tracing::warn!(cluster_id = moved.id, error = %err, "could not copy the shared settings into the install's own folder");
+    }
+    if let Err(err) = migration_dao::mark_applied(db, &migration).await {
+        tracing::warn!(cluster_id = moved.id, error = %err, "could not record the own-folder move");
+    }
+    tracing::info!(
+        cluster_id = moved.id,
+        "moved the install to its own game folder"
+    );
+    moved
+}
+
+#[cfg(all(test, debug_assertions))]
+mod own_folder_tests {
+    use veyra_common::domain::GameLoader;
+
+    use super::*;
+    use crate::clusters::CreateClusterOptions;
+
+    #[tokio::test]
+    async fn a_veyra_install_moves_to_its_own_folder_once_with_the_shared_settings() {
+        let state = crate::dev::ephemeral_state().await.unwrap();
+        let global = state.settings.read().global_game_settings.clone();
+        let options = CreateClusterOptions::new("own-folder 1.8.9", "1.8.9", GameLoader::Fabric);
+        let cluster = state
+            .clusters
+            .create_provisioned(&global, options)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(!cluster.uses_dedicated_dir());
+
+        let shared = paths::shared_minecraft_dir().unwrap();
+        polyio::create_dir_all(&shared).await.unwrap();
+        polyio::write(shared.join("options.txt"), b"guiScale:2".as_slice())
+            .await
+            .unwrap();
+
+        let moved = give_own_folder(&state, cluster).await;
+        assert!(moved.uses_dedicated_dir());
+        let own = moved.game_dir().unwrap();
+        assert_ne!(own, shared);
+        assert_eq!(
+            polyio::read_to_string(own.join("options.txt")).await.unwrap(),
+            "guiScale:2"
+        );
+
+        // Put back in the shared folder by hand, it stays there
+        state
+            .clusters
+            .set_dir_target(moved.id, &DirTarget::Shared(None), false)
+            .await
+            .unwrap();
+        let back = state.clusters.get(moved.id).await.unwrap();
+        assert!(!give_own_folder(&state, back).await.uses_dedicated_dir());
     }
 }

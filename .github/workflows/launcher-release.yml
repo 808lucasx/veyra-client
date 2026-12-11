@@ -114,6 +114,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+        # macOS is off for now (Windows and Linux only). To bring it back, add the two legs
+        # from git history: platform macos-15-intel, targets aarch64- and x86_64-apple-darwin,
+        # os_key darwin, formats app,dmg (x86_64 with macos_deployment_target 10.14).
           - platform: windows-latest
             target: ''
             os_key: windows
@@ -124,19 +127,6 @@ jobs:
             os_key: linux
             arch: x86_64
             formats: deb,appimage
-          # Apple Silicon runners are often unavailable (jobs cancelled before starting);
-          # the Intel image cross-compiles the arm64 build just as well.
-          - platform: macos-15-intel
-            target: aarch64-apple-darwin
-            os_key: darwin
-            arch: aarch64
-            formats: app,dmg
-          - platform: macos-15-intel
-            target: x86_64-apple-darwin
-            os_key: darwin
-            arch: x86_64
-            formats: app,dmg
-            macos_deployment_target: '10.14'
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
