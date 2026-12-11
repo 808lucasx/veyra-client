@@ -147,6 +147,12 @@
     "client.MixinManageServerScreen",
     //? if = 1.8.9
     //"client.MixinIntegratedServerStop",
+    //? if > 1.8.9
+    "client.MixinShortPlants",
+    //? if = 1.8.9
+    //"client.MixinShortPlantsRender",
+    //? if = 1.8.9
+    //"client.MixinShortPlantsRay",
     "client.MixinMinecraft",
     //? if = 1.8.9
     //"client.MixinMinecraftStartGame",
