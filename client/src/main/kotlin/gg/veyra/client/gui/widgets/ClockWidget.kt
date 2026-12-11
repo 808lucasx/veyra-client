@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -403,7 +404,7 @@ private fun DrawScope.moon(at: Offset, color: Color) {
 @Composable
 private fun SecondsLine(glyph: Color, ink: Color, modifier: Modifier) {
     val frame = rememberFrame()
-    Canvas(modifier) {
+    Canvas(modifier.graphicsLayer {}) {
         frame.value
         val seconds = (System.currentTimeMillis() % 60_000L) / 60_000f
         val y = size.height / 2f

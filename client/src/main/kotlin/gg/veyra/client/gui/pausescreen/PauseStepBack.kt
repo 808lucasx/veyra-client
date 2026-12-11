@@ -26,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -248,13 +247,14 @@ private fun PartyBar(screen: VeyraPauseScreen, modifier: Modifier) {
 private fun BoxScope.AvatarTag(where: String) {
     val frame by rememberFrame()
     val root = LocalRootSize.current
-    val spot = remember(frame) { Offset(PauseStage.tagX, PauseStage.tagY) }
     AvatarTagCard(
         where,
         Modifier
             .align(Alignment.TopStart)
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                frame
+                val spot = Offset(PauseStage.tagX, PauseStage.tagY)
                 val x = (spot.x * root.width).roundToInt()
                 val y = (spot.y * root.height).roundToInt().coerceAtLeast(LobbyLayout.NavbarHeight.roundToPx() + placeable.height)
                 layout(0, 0) { placeable.place(x - placeable.width / 2, y - placeable.height) }

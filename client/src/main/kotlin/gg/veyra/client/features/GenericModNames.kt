@@ -59,10 +59,18 @@ object GenericModNames {
 
     fun initialize() {
         ConfigManager.addTreeRegistrationListener { rename(it) }
-        ConfigManager.active().trees().forEach { rename(it) }
+        // Listing mods opens every mod jar, so do it once, and only if some tree is renamed.
+        val mods by lazy { ModInfo.loadedMods }
+        ConfigManager.active().trees().forEach { if (renames(it)) rename(it, mods) }
     }
 
-    internal fun rename(tree: Tree, mods: Set<ModInfo> = ModInfo.loadedMods) {
+    internal fun rename(tree: Tree) {
+        if (renames(tree)) rename(tree, ModInfo.loadedMods)
+    }
+
+    private fun renames(tree: Tree): Boolean = NAMES.containsKey(tree.title as? String ?: return false)
+
+    internal fun rename(tree: Tree, mods: Set<ModInfo>) {
         val title = tree.title as? String ?: return
         val name = NAMES[title] ?: return
 

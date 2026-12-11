@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -138,7 +139,7 @@ private fun Equalizer(color: Color, reduced: Boolean) {
         return
     }
     val frame = rememberFrame()
-    Canvas(Modifier.size(10.dp, 9.dp)) { equalizer(color, frame.value) }
+    Canvas(Modifier.size(10.dp, 9.dp).graphicsLayer {}) { equalizer(color, frame.value) }
 }
 
 @Composable

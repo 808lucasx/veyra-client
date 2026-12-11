@@ -26,7 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -144,10 +144,14 @@ internal fun <T> rememberLive(read: () -> T): T {
 
 @Composable
 internal fun rememberReveal(): Float {
-    val frame by rememberFrame()
-    var start by remember { mutableLongStateOf(0L) }
-    if (start == 0L && frame != 0L) start = frame
-    return if (start == 0L) 0f else ((frame - start) / MENU_REVEAL_NANOS).coerceIn(0f, 1f)
+    val reveal = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        while (reveal.floatValue < 1f) {
+            withFrameNanos { reveal.floatValue = ((it - start) / MENU_REVEAL_NANOS).coerceIn(0f, 1f) }
+        }
+    }
+    return reveal.floatValue
 }
 
 @Composable
@@ -238,18 +242,29 @@ internal fun PauseStateLine(state: PauseState) {
 }
 
 @Composable
-internal fun rememberPauseState(): PauseState {
-    val frame by rememberFrame()
-    val state = PauseWorld.state()
-    return remember(frame / STATE_NANOS, state.label, state.detail) { state }
-}
+internal fun rememberPauseState(): PauseState = rememberPolled(STATE_NANOS) { PauseWorld.state() }
 
 private const val STATE_NANOS = 100_000_000L
 
 @Composable
-internal fun rememberPlace(): PausePlace {
-    val frame by rememberFrame()
-    return remember(frame / PLACE_NANOS) { PauseWorld.place() }
+internal fun rememberPlace(): PausePlace = rememberPolled(PLACE_NANOS) { PauseWorld.place() }
+
+// Reads on the frame clock but only every `everyNanos`, and only recomposes when the value changes.
+@Composable
+private fun <T> rememberPolled(everyNanos: Long, read: () -> T): T {
+    val state = remember { mutableStateOf(read()) }
+    LaunchedEffect(Unit) {
+        var last = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                if (now - last >= everyNanos) {
+                    last = now
+                    state.value = read()
+                }
+            }
+        }
+    }
+    return state.value
 }
 
 private const val PLACE_NANOS = 1_000_000_000L

@@ -12,9 +12,9 @@ import gg.veyra.client.utils.ClientPlatform
 /*import net.minecraft.client.resource.language.I18n as Lang
 *///?}
 
-internal class PausePlace(val eyebrow: String, val title: String, val detail: String)
+internal data class PausePlace(val eyebrow: String, val title: String, val detail: String)
 
-internal class PauseState(val paused: Boolean, val label: String, val detail: String?)
+internal data class PauseState(val paused: Boolean, val label: String, val detail: String?)
 
 internal object PauseWorld {
     private const val SEPARATOR = " · "

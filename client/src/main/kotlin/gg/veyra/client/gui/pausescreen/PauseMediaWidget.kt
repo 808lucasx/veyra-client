@@ -319,7 +319,7 @@ internal fun Title(text: String, size: TextUnit, scroll: Boolean) {
     if (scroll) {
         Text(
             text,
-            Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = MARQUEE_DELAY, velocity = MARQUEE_SPEED),
+            Modifier.graphicsLayer {}.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = MARQUEE_DELAY, velocity = MARQUEE_SPEED),
             style = PolyTheme.current.typography.body.copy(fontSize = size, fontWeight = FontWeight.Medium),
             maxLines = 1,
             softWrap = false,
