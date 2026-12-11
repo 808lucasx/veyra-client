@@ -77,13 +77,16 @@ internal object CeraCapeSource : CapeSource {
         }
     }
 
-    override fun available(): Boolean = access != null && !hook.broken
+    // Without Cera, Veyra downloads OptiFine capes itself (OptiFineCapes)
+    override fun available(): Boolean = true
+
+    private fun ceraActive(): Boolean = access != null && !hook.broken
 
     override fun capeFor(target: CapeTarget): CapeLook {
         if (target.below == provider) return CapeLook.Below
-        val access = access ?: return CapeLook.None
         val name = target.name ?: return CapeLook.None
-        if (hook.broken) return CapeLook.None
+        val access = access?.takeIf { ceraActive() }
+            ?: return OptiFineCapes.capeFor(name)?.let { CapeLook.Texture(it, raw = true) } ?: CapeLook.None
         return hook.attempt("Could not read a Cera OptiFine cape", CapeLook.None) {
             if (!access.enabled.getBoolean(access.config.get(null))) return CapeLook.None
             val cape = access.capes[name] ?: return CapeLook.None
@@ -156,8 +159,7 @@ internal object CeraCapeSource : CapeSource {
     }
 
     private fun reload(name: String) {
-        val access = access ?: return
-        if (hook.broken) return
+        val access = access?.takeIf { ceraActive() } ?: return OptiFineCapes.refresh(name)
         hook.attempt("Could not refresh your OptiFine cape in Cera", Unit) {
             val entries = access.capes.entries.iterator()
             while (entries.hasNext()) {

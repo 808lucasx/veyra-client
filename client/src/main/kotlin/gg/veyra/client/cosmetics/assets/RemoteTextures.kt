@@ -69,10 +69,10 @@ internal object RemoteTextures {
         *///?}
     }
 
-    fun registerPixels(textureId: Identifier, width: Int, height: Int, rgba: ByteArray): Identifier {
+    fun registerPixels(textureId: Identifier, width: Int, height: Int, rgba: ByteArray, keepOnReset: Boolean = false): Identifier {
         val staged = stagePixels(textureId, width, height, rgba)
         try {
-            return ClientPlatform.runOnMainSync(staged::publish)
+            return ClientPlatform.runOnMainSync { staged.publish().also { if (keepOnReset) persistent.add(it) } }
         } finally {
             staged.close()
         }
