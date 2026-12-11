@@ -45,9 +45,10 @@ if [ -e "${rpm_matches[0]:-}" ]; then
   cp "${rpm_matches[0]}" "$OUT_DIR/$rpm_unique"
 fi
 
-# Upload human-facing installers (dmg/renamed deb/renamed rpm/AppImage/signed exe) +
-# the renamed updater bundle and its .sig. Skip the un-renamed updater bundle to avoid clashes.
-for f in "$OUT_DIR"/*.dmg ${deb_unique:+"$OUT_DIR/$deb_unique"} ${rpm_unique:+"$OUT_DIR/$rpm_unique"} "$OUT_DIR"/*.AppImage "$OUT_DIR"/*-setup.exe "$OUT_DIR/$unique" "$OUT_DIR/$unique.sig"; do
+# Upload human-facing installers (dmg/renamed deb/renamed rpm) +
+# the renamed updater bundle (the AppImage / setup exe itself) and its .sig. The un-renamed
+# originals are skipped: they would be duplicate downloads.
+for f in "$OUT_DIR"/*.dmg ${deb_unique:+"$OUT_DIR/$deb_unique"} ${rpm_unique:+"$OUT_DIR/$rpm_unique"} "$OUT_DIR/$unique" "$OUT_DIR/$unique.sig"; do
   [ -e "$f" ] || continue
   gh release upload "$TAG" "$f" --clobber
 done
