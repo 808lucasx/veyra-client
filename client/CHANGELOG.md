@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Short Plants switch: hides the top half of tall grass, large ferns, sunflowers and other two-block plants
+- Short Plants mod (Mods tab): hides the top half of tall grass, large ferns, sunflowers and other two-block plants
 
 ## [2.6.2] - 2026-12-07
 

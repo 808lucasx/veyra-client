@@ -2,7 +2,7 @@ package gg.veyra.mixin.client;
 
 //? if > 1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import gg.veyra.client.VeyraConfig;
+import gg.veyra.client.VeyraShortPlantsConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -33,7 +33,7 @@ public abstract class MixinShortPlants {
     }
 
     private boolean veyra$isHiddenHalf() {
-        if (!VeyraConfig.getShortPlants()) return false;
+        if (!VeyraShortPlantsConfig.getEnabled()) return false;
         BlockState state = (BlockState) (Object) this;
         return state.getBlock() instanceof DoublePlantBlock && state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.UPPER;
     }

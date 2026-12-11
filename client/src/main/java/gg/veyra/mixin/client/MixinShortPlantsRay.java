@@ -1,7 +1,7 @@
 package gg.veyra.mixin.client;
 
 //? if = 1.8.9 {
-/*import gg.veyra.client.VeyraConfig;
+/*import gg.veyra.client.VeyraShortPlantsConfig;
 import net.minecraft.block.Block;
 import net.minecraft.block.DoublePlantBlock;
 import net.minecraft.util.math.BlockPos;
@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinShortPlantsRay {
     @Inject(method = "rayTrace", at = @At("HEAD"), cancellable = true)
     private void veyra$shortPlants(World world, BlockPos pos, Vec3d start, Vec3d end, CallbackInfoReturnable<HitResult> cir) {
-        if (VeyraConfig.getShortPlants()
+        if (VeyraShortPlantsConfig.getEnabled()
             && (Object) this instanceof DoublePlantBlock
             && world.getBlockState(pos).get(DoublePlantBlock.HALF) == DoublePlantBlock.Half.UPPER) {
             cir.setReturnValue(null);

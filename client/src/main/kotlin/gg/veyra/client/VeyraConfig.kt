@@ -20,7 +20,6 @@ import gg.veyra.VeyraConstants
 import gg.veyra.client.emotes.EmoteWheelKeybind
 import gg.veyra.client.emotes.duo.DuoEmotes
 import gg.veyra.client.features.OnboardingFeatures
-import gg.veyra.client.features.ShortPlants
 import gg.veyra.client.gui.ClientWatermark
 import gg.veyra.client.gui.VeyraOneConfigIntegration
 import gg.veyra.client.network.eos.EosRtcSupport
@@ -132,13 +131,6 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
         description = "Ask for confirmation before enabling a resource pack made for a different Minecraft version. Turn this off to enable such packs right away.",
     )
     var packVersionWarnings = true
-
-    @JvmStatic
-    @Switch(
-        title = "Short Plants",
-        description = "Hides the top half of tall grass, large ferns, sunflowers and other two-block plants so they are only one block high.",
-    )
-    var shortPlants = false
 
     @JvmStatic
     @Switch(
@@ -755,7 +747,6 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
         hideIf("watermarkColor") { !watermarkEnabled || watermarkAccentColor }
 
         addCallback("oneClientWindowTitle") { VeyraWindowTitle.refresh() }
-        addCallback("shortPlants") { ShortPlants.rebuild() }
 
         addCallback("acceptedLegalTerms") {
             PrivacyEnforcement.onConfigChanged(acceptedLegalTerms)

@@ -187,6 +187,7 @@ object VeyraClient {
         step("window title") { VeyraWindowTitle.refresh() }
         step("main menu config preload") { VeyraMainMenuConfig.preload() }
         step("screens config preload") { VeyraScreensConfig.preload() }
+        step("short plants config preload") { VeyraShortPlantsConfig.preload() }
         step("startup sounds") { StartupSounds.prepare() }
         step("cosmetics config preload") { VeyraCosmeticsConfig.preload() }
         step("pylon raw input") { PylonRawInput.initialize() }
