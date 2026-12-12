@@ -955,12 +955,7 @@ private fun WatermarkPage(watermark: Boolean, onWatermark: (Boolean) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(name = MAIN_MENU_ASSETS + "logo.svg", contentDescription = null, tint = PolyTheme.accent, modifier = Modifier.size(WATERMARK_LOGO_SIZE.dp))
-            Icon(
-                name = BRAND_ASSETS + "veyra.svg",
-                contentDescription = null,
-                tint = PolyTheme.accent,
-                modifier = Modifier.size(WATERMARK_WORDMARK_WIDTH.dp, WATERMARK_WORDMARK_HEIGHT.dp),
-            )
+            VeyraWordmark(18.dp, PolyTheme.accent)
         }
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -1818,7 +1813,7 @@ private fun LockupHeader() {
     ) {
         Box(Modifier.onGloballyPositioned { StartupOverlay.cardMark = StartupOverlay.place(it) }) { LobbyIcon("logo", size = 36.dp) }
         Box(Modifier.onGloballyPositioned { StartupOverlay.cardWord = StartupOverlay.place(it) }) {
-            Text("VEYRA", style = PolyTheme.current.typography.body.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.2.sp, fontFamily = Outfit), maxLines = 1, softWrap = false)
+            VeyraWordmark(22.dp, SocialTextPrimary)
         }
     }
 }
@@ -2846,8 +2841,6 @@ private const val SCREEN_CHIP_HEIGHT = 28f
 private const val WATERMARK_PREVIEW_WIDTH = 232f
 private const val WATERMARK_PREVIEW_HEIGHT = 56f
 private const val WATERMARK_LOGO_SIZE = 28f
-private const val WATERMARK_WORDMARK_HEIGHT = 18f
-private const val WATERMARK_WORDMARK_WIDTH = WATERMARK_WORDMARK_HEIGHT * (159f / 19f)
 private const val DONE_TEXT = "That’s all for now, thank you for choosing Veyra! We hope you have a nice experience using it."
 
 private val LocalCardTitle = compositionLocalOf { "" }
@@ -2870,7 +2863,6 @@ private const val SHIELD_ASSETS = "assets/veyra/onboarding/shield/"
 private const val SHIELD_SCENE = "shield-scene.png"
 private const val SHIELD_LAYER = "shield-layer.png"
 private const val MAIN_MENU_ASSETS = "assets/veyra/mainmenu/"
-private const val BRAND_ASSETS = "assets/veyra/brand/"
 private const val GUIDE_ASSETS = "assets/veyra/onboarding/guides/"
 private const val GUIDE_TEXT_Y = 128f
 private const val GUIDE_SHOT_Y = 188f

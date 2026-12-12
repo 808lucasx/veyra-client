@@ -47,7 +47,9 @@ import java.io.IOException
 
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.Identifier
+import gg.veyra.client.gui.WORDMARK_ASPECT
 import gg.veyra.client.utils.ClientPlatform
+import kotlin.math.roundToInt
 import kotlin.math.max
 
 internal class StartupArt(val name: String, val height: Int, val width: Int) {
@@ -85,7 +87,7 @@ private class StartupTexture(id: Identifier, private val path: String) : Reloada
 
 internal object StartupTextures {
     private val mark = listOf(StartupArt("mark_64", 64, 64), StartupArt("mark_128", 128, 128), StartupArt("mark_256", 256, 256))
-    private val word = listOf(StartupArt("word_54", 54, 289), StartupArt("word_108", 108, 577), StartupArt("word_216", 216, 1154))
+    private val word = listOf(54, 108, 216).map { StartupArt("word_$it", it, (it * WORDMARK_ASPECT).roundToInt()) }
     val pixel = StartupArt("pixel", 1, 1)
     private var loaded = false
 

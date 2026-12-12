@@ -19,6 +19,14 @@ The backend runs at `https://89.144.42.173/veyra/` (plain IP, no domain).
   - Static content lives in `backend/static/`.
 - **Client mod:** `cd client && ./gradlew chiseledBuild`.
 
+## Cosmetics and artwork
+
+Signed-in players can find all five MINECON years in **Wardrobe → Capes → Veyra**. These are Veyra cosmetics. Equipping one leaves the Mojang profile unchanged.
+
+To seed a new backend, set `VEYRA_PLUS_ADMIN_TOKEN` with cosmetic management access and run `python3 plus-backend/veyra/seed-catalog.py --minecon <directory>` on the server. Supply the five original 64×32 files named `MINECON_<year>_Cape*.png` outside the repository. The importer checks existing entries and uses the same cape slot and multiplayer updates as the rest of the catalog.
+
+Run `java tools/GenerateIcons.java` from `launcher/` to regenerate the app icons, client artwork and website marks.
+
 Licensing: GPL-3.0 (`LICENSE`) for the launcher and client mod, AGPL-3.0 (`backend/LICENSE`) for the backend.
 
 See `PROGRESS.md` for status and `UPSTREAM.md` for provenance and licenses.

@@ -6,6 +6,7 @@ variants, files already mirrored on disk) and creates each variant through the
 admin upload endpoint, cover included, so nothing has to be rendered here.
 
     VEYRA_PLUS_ADMIN_TOKEN=... seed-catalog.py [catalog.json] [files_dir] [api]
+    VEYRA_PLUS_ADMIN_TOKEN=... seed-catalog.py --minecon <png_directory> [api]
 
 Idempotent: variants whose asset hash the backend already holds are skipped.
 Never ships the files anywhere but this server's own storage.
@@ -14,10 +15,12 @@ Never ships the files anywhere but this server's own storage.
 import hashlib
 import json
 import os
+import struct
 import sys
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
 
 CATALOG = sys.argv[1] if len(sys.argv) > 1 else "/var/lib/veyra-api/plus/cosmetics.json"
 FILES = sys.argv[2] if len(sys.argv) > 2 else "/var/lib/veyra-api/plus/files"
@@ -57,7 +60,59 @@ def ctype(path):
         path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
 
 
+def seed_minecon(directory):
+    """Use plain image cosmetics so even the legacy renderer can load them."""
+    headers = {"X-Api-Token": TOKEN}
+    capes = {}
+    for year in (2011, 2012, 2013, 2015, 2016):
+        matches = list(Path(directory).glob(f"MINECON_{year}_Cape*.png"))
+        if len(matches) != 1:
+            raise SystemExit(f"Expected one cape PNG for {year}, found {len(matches)}")
+        path = matches[0]
+        data = path.read_bytes()
+        if (len(data) < 33 or not data.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+                or struct.unpack_from(">II", data, 16) != (64, 32)):
+            raise SystemExit(f"{path.name} must be a 64x32 PNG")
+        capes[f"MINECON {year}"] = (path, hashlib.sha256(data).hexdigest())
+    if len({digest for _, digest in capes.values()}) != len(capes):
+        raise SystemExit("Duplicate MINECON textures")
+
+    def missing():
+        request = urllib.request.Request(f"{API}/cosmetics?type=cape", headers=headers)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            groups = json.load(response)["cosmetics"]
+        pending = capes.copy()
+        for group in groups:
+            name = group["name"]
+            if name not in capes:
+                continue
+            variants = group["variants"]
+            if (name not in pending or group["grouped"] or len(variants) != 1
+                    or variants[0]["hash"] != capes[name][1] or variants[0]["allowed_slots"] != ["cape"]):
+                raise SystemExit(f"Conflicting catalog entry for {name}")
+            pending.pop(name)
+            print(f"{name} id={variants[0]['id']}")
+        return pending
+
+    pending = missing()
+    for name, (path, _) in pending.items():
+        fields = [("type", "cape"), ("name", name), ("slots", "cape"), ("enabled", "true")]
+        body, content_type = multipart(fields, [("file", str(path), "image/png")])
+        request = urllib.request.Request(f"{API}/cosmetics/manage/create", data=body,
+                                         headers={**headers, "Content-Type": content_type})
+        with urllib.request.urlopen(request, timeout=120) as response:
+            response.read()
+    if pending and missing():
+        raise SystemExit("MINECON catalog verification failed")
+    print(f"created={len(pending)} skipped={len(capes) - len(pending)}")
+
+
 def main():
+    if CATALOG == "--minecon":
+        if len(sys.argv) not in (3, 4):
+            raise SystemExit("Usage: seed-catalog.py --minecon <png_directory> [api]")
+        return seed_minecon(FILES)
+
     groups = json.load(open(CATALOG))["cosmetics"]
     seen = set(open(SEEN).read().split()) if os.path.exists(SEEN) else set()
     made = skipped = failed = 0

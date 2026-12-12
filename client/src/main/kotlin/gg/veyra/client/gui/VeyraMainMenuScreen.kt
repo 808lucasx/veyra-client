@@ -477,8 +477,8 @@ private fun CenterColumn(modifier: Modifier, actions: MenuActions) {
         MainLogo()
         Spacer(Modifier.height(16.dp))
         Box(contentAlignment = Alignment.Center) {
-            Text("VEYRA", modifier = Modifier.offset(y = 3.dp), color = PolyTheme.current.onMediaShadow.copy(alpha = WORDMARK_SHADOW_ALPHA), style = PolyTheme.current.typography.body.copy(fontSize = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp, fontFamily = Outfit), textAlign = TextAlign.Center)
-            Text("VEYRA", color = PolyTheme.current.onMedia, style = PolyTheme.current.typography.body.copy(fontSize = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp, fontFamily = Outfit), textAlign = TextAlign.Center)
+            VeyraWordmark(30.dp, PolyTheme.current.onMediaShadow.copy(alpha = WORDMARK_SHADOW_ALPHA), Modifier.offset(y = 3.dp))
+            VeyraWordmark(30.dp, PolyTheme.current.onMedia)
         }
         Spacer(Modifier.height(48.dp))
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {

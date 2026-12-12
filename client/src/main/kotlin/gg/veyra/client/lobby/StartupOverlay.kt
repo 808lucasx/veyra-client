@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft
 import org.polyfrost.oneconfig.internal.ThemeConfig
 import gg.veyra.client.VeyraConfig
 import gg.veyra.client.gui.VeyraLobbyScreen
+import gg.veyra.client.gui.WORDMARK_ASPECT
 import gg.veyra.client.gui.lobbyshell.onboardingPending
 import gg.veyra.client.gui.screens.ScreenRouter
 import gg.veyra.client.gui.screens.connection.ConnectionRoutes
@@ -25,8 +26,7 @@ object StartupOverlay {
     private const val WHITE = 0xFFFFFF
     private const val LOCKUP_MARK = 28f
     private const val LOCKUP_GAP = 10f
-    private const val WORD_ASPECT = 5.3307f
-    private const val WORD_HEIGHT = 27.72f
+    private const val WORD_HEIGHT = 17f
     private const val HERO_WIDTH_SHARE = 0.36f
     private const val HERO_HEIGHT_SHARE = 0.62f
     private const val HERO_CENTER = 0.47f
@@ -355,11 +355,11 @@ object StartupOverlay {
     private fun hero(canvas: StartupCanvas): Lockup {
         val w = canvas.width
         val h = canvas.height
-        val scale = min(w * HERO_WIDTH_SHARE, h * HERO_HEIGHT_SHARE) / (LOCKUP_MARK + LOCKUP_GAP + WORD_HEIGHT * WORD_ASPECT)
+        val scale = min(w * HERO_WIDTH_SHARE, h * HERO_HEIGHT_SHARE) / (LOCKUP_MARK + LOCKUP_GAP + WORD_HEIGHT * WORDMARK_ASPECT)
         val markSize = LOCKUP_MARK * scale
         val gap = LOCKUP_GAP * scale
         val wordHeight = WORD_HEIGHT * scale
-        val wordWidth = wordHeight * WORD_ASPECT
+        val wordWidth = wordHeight * WORDMARK_ASPECT
         val total = markSize + gap + wordWidth
         val left = (w - total) / 2f
         val center = h * HERO_CENTER
@@ -378,7 +378,7 @@ object StartupOverlay {
         val word = WORD_HEIGHT * unit
         val center = 32f * unit
         val x = 28f * unit
-        return Lockup(Box(x, center - mark / 2f, mark, mark), Box(x + mark + LOCKUP_GAP * unit, center - word / 2f, word * WORD_ASPECT, word))
+        return Lockup(Box(x, center - mark / 2f, mark, mark), Box(x + mark + LOCKUP_GAP * unit, center - word / 2f, word * WORDMARK_ASPECT, word))
     }
 
     private fun progress(reload: Float, holding: Boolean, started: Boolean, now: Long): Float {

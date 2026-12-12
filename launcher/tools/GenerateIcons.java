@@ -1,5 +1,6 @@
 // Generates the Veyra launcher icon set (original artwork).
-// Usage: java tools/GenerateIcons.java packages/veyra_app/icons packages/veyra_app/assets/backgrounds/Veyra.jpg packages/veyra_app/distribution
+// Run from launcher with no arguments to refresh the launcher, client and site.
+// To generate only the launcher set and optional backgrounds: java tools/GenerateIcons.java packages/veyra_app/icons packages/veyra_app/assets/backgrounds/Veyra.jpg packages/veyra_app/distribution
 import java.awt.*;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
@@ -8,15 +9,44 @@ import java.nio.file.*;
 import javax.imageio.ImageIO;
 
 public class GenerateIcons {
-    static final Color PRIMARY = new Color(0xA78BFA), ACCENT = new Color(0x7C3AED);
+    // Each contour is shared by the monochrome SVGs and the platform raster icons.
+    static final int[][] MARK = {
+        {1, 5, 8, 6, 16, 19, 24, 6, 31, 5, 19, 28, 16, 30, 13, 28},
+        {16, 1, 18, 5, 21, 7, 18, 9, 16, 13, 14, 9, 11, 7, 14, 5}
+    };
+    static final int[][] WORD = {
+        {0, 0, 6, 0, 11, 13, 16, 0, 22, 0, 14, 20, 8, 20},
+        {25, 0, 43, 0, 41, 5, 30, 5, 30, 8, 40, 8, 40, 12, 30, 12, 30, 15, 43, 15, 43, 20, 25, 20},
+        {45, 0, 51, 0, 56, 8, 61, 0, 67, 0, 59, 13, 59, 20, 53, 20, 53, 13},
+        {70, 0, 85, 0, 89, 4, 89, 10, 85, 14, 89, 20, 82, 20, 78, 14, 75, 14, 75, 20, 70, 20},
+        {75, 5, 75, 9, 82, 9, 84, 8, 84, 6, 82, 5},
+        {91, 20, 99, 0, 105, 0, 113, 20, 107, 20, 106, 17, 98, 17, 97, 20},
+        {100, 12, 104, 12, 102, 6}
+    };
 
-    /** The Veyra mark in a 26x26 box: chevron plus a diamond above it. */
-    static Shape mark() {
-        Path2D p = new Path2D.Double();
-        p.moveTo(0, 6); p.lineTo(7, 6); p.lineTo(13, 19); p.lineTo(19, 6); p.lineTo(26, 6);
-        p.lineTo(16.5, 26); p.lineTo(9.5, 26); p.closePath();
-        p.moveTo(10, 2.5); p.lineTo(13, 0); p.lineTo(16, 2.5); p.lineTo(13, 5); p.closePath();
+    static Path2D shape(int[]... contours) {
+        Path2D p = new Path2D.Double(Path2D.WIND_EVEN_ODD);
+        for (int[] points : contours) {
+            p.moveTo(points[0], points[1]);
+            for (int i = 2; i < points.length; i += 2) p.lineTo(points[i], points[i + 1]);
+            p.closePath();
+        }
         return p;
+    }
+
+    static String path(int[][] contours, int dx, int dy) {
+        StringBuilder d = new StringBuilder();
+        for (int[] points : contours) {
+            for (int i = 0; i < points.length; i += 2)
+                d.append(i == 0 ? 'M' : 'L').append(points[i] + dx).append(' ').append(points[i + 1] + dy);
+            d.append('Z');
+        }
+        return "<path fill-rule=\"evenodd\" d=\"" + d + "\"/>";
+    }
+
+    static void svg(Path file, int w, int h, String viewBox, String fill, String body) throws IOException {
+        Files.writeString(file, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + w + "\" height=\"" + h
+            + "\" viewBox=\"" + viewBox + "\" fill=\"" + fill + "\">\n  " + body + "\n</svg>\n");
     }
 
     static Graphics2D smooth(BufferedImage img) {
@@ -27,32 +57,78 @@ public class GenerateIcons {
         return g;
     }
 
-    static void drawMark(Graphics2D g, double size, double cx, double cy, Paint paint) {
-        double s = size / 26.0;
-        AffineTransform t = new AffineTransform();
-        t.translate(cx - 13 * s, cy - 13 * s);
-        t.scale(s, s);
-        g.setPaint(paint);
-        g.fill(t.createTransformedShape(mark()));
-    }
-
     static BufferedImage appIcon(int n) {
         BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = smooth(img);
-        double pad = n * 0.06, side = n - 2 * pad, r = side * 0.45;
-        g.setPaint(new GradientPaint((float) pad, (float) pad, PRIMARY, (float) (n - pad), (float) (n - pad), ACCENT));
-        g.fill(new RoundRectangle2D.Double(pad, pad, side, side, r, r));
-        drawMark(g, side * 0.56, n / 2.0, n / 2.0 + side * 0.01, Color.WHITE);
+        g.scale(n / 100.0, n / 100.0);
+        Shape tile = new RoundRectangle2D.Double(3, 3, 94, 94, 45, 45);
+        g.setPaint(new LinearGradientPaint(22, 2, 72, 98, new float[]{0, .48f, 1},
+                new Color[]{new Color(0xAB80FF), new Color(0x7837EB), new Color(0x4213A3)}));
+        g.fill(tile);
+        if (n >= 32) {
+            g.setStroke(new BasicStroke(1.5f));
+            g.setPaint(new GradientPaint(50, 3, new Color(0x80FFFFFF, true), 50, 95, new Color(0x18251472, true)));
+            g.draw(tile);
+        }
+        g.translate(10, 11);
+        g.scale(2.5, 2.5);
+        if (n >= 32) {
+            g.translate(0, .8);
+            g.setColor(new Color(0x40210771, true));
+            g.fill(shape(MARK));
+            g.translate(0, -.8);
+        }
+        g.setColor(Color.WHITE);
+        g.fill(shape(MARK));
+        if (n >= 32) {
+            g.setPaint(new GradientPaint(8, 7, Color.WHITE, 16, 24, new Color(0xCAB9FF)));
+            g.fill(shape(new int[]{1, 5, 8, 6, 16, 19, 13, 28}));
+        }
         g.dispose();
         return img;
     }
 
-    static BufferedImage tray(int n) {
-        BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+    static BufferedImage mono(int w, int h, int[][] contours, Color fill) {
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = smooth(img);
-        drawMark(g, n * 0.8, n / 2.0, n / 2.0, Color.BLACK);
+        g.scale(w / (contours == MARK ? 32.0 : 113.0), h / (contours == MARK ? 32.0 : 20.0));
+        g.setColor(fill);
+        g.fill(shape(contours));
         g.dispose();
         return img;
+    }
+
+    static void branding(Path app) throws IOException {
+        String mark = path(MARK, 0, 0);
+        String word = path(WORD, 0, 0);
+        Path assets = app.resolve("assets");
+        svg(assets.resolve("logo.svg"), 152, 32, "0 0 152 32", "currentColor", mark + "\n  " + path(WORD, 39, 6));
+        svg(assets.resolve("icons/icon-logo.svg"), 80, 80, "0 0 32 32", "currentColor", mark);
+        svg(assets.resolve("icons/pixel/icon-logo.svg"), 16, 16, "0 0 16 16", "currentColor",
+            "<path d=\"M0 3H4V4H5V6H6V8H7V10H9V8H10V6H11V4H12V3H16V4H15V6H14V8H13V10H12V12H11V14H10V15H6V14H5V12H4V10H3V8H2V6H1V4H0Z"
+            + "M7 1H9V2H10V3H11V4H10V5H9V6H7V5H6V4H5V3H6V2H7Z\"/>");
+
+        Path resources = Paths.get("../client/src/main/resources");
+        if (Files.isDirectory(resources)) {
+            Path root = resources.resolve("assets/veyra");
+            ImageIO.write(appIcon(1024), "png", resources.resolve("icon.png").toFile());
+            svg(root.resolve("mainmenu/logo.svg"), 144, 144, "0 0 32 32", "white", mark);
+            svg(root.resolve("mainmenu/footer-logo.svg"), 25, 25, "0 0 32 32", "white", mark);
+            svg(root.resolve("modicons/veyra.svg"), 128, 128, "0 0 32 32", "white", mark);
+            svg(root.resolve("brand/veyra.svg"), 113, 20, "0 0 113 20", "white", word);
+            for (int size : new int[]{64, 128, 256})
+                ImageIO.write(mono(size, size, MARK, Color.WHITE), "png", root.resolve("startup/mark_" + size + ".png").toFile());
+            for (int h : new int[]{54, 108, 216})
+                ImageIO.write(mono(Math.round(h * 113f / 20), h, WORD, Color.WHITE), "png", root.resolve("startup/word_" + h + ".png").toFile());
+        }
+
+        Path site = Paths.get("../website");
+        if (Files.isDirectory(site)) {
+            svg(site.resolve("assets/mark.svg"), 32, 32, "0 0 32 32", "white", mark);
+            svg(site.resolve("favicon.svg"), 32, 32, "0 0 40 40", "white",
+                "<defs><linearGradient id=\"v\" x2=\".45\" y2=\"1\"><stop stop-color=\"#ab80ff\"/><stop offset=\"1\" stop-color=\"#5417c9\"/></linearGradient></defs>\n"
+                + "  <rect width=\"40\" height=\"40\" rx=\"10\" fill=\"url(#v)\"/>\n  " + path(MARK, 4, 4));
+        }
     }
 
     static byte[] png(BufferedImage img) throws IOException {
@@ -129,7 +205,7 @@ public class GenerateIcons {
         }
         ImageIO.write(appIcon(512), "png", dir.resolve("icon.png").toFile());
         ImageIO.write(appIcon(50), "png", dir.resolve("StoreLogo.png").toFile());
-        ImageIO.write(tray(64), "png", dir.resolve("tray.png").toFile());
+        ImageIO.write(mono(64, 64, MARK, Color.BLACK), "png", dir.resolve("tray.png").toFile());
         ico(dir.resolve("icon.ico"), 16, 24, 32, 48, 64, 128, 256);
         icns(dir.resolve("icon.icns"));
         if (args.length > 1) ImageIO.write(background(1920, 1080), "jpg", Paths.get(args[1]).toFile());
@@ -141,8 +217,7 @@ public class GenerateIcons {
         }
         Path assets = dir.resolve("Veyra.icon/Assets");
         Files.createDirectories(assets);
-        Files.writeString(assets.resolve("veyra-mark.svg"),
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 26 26\"><path fill=\"#FFFFFF\" d=\""
-            + "M0 6H7L13 19L19 6H26L16.5 26H9.5Z M10 2.5L13 0L16 2.5L13 5Z\"/></svg>\n");
+        svg(assets.resolve("veyra-mark.svg"), 180, 180, "0 0 32 32", "white", path(MARK, 0, 0));
+        if (args.length == 0) branding(dir.getParent());
     }
 }

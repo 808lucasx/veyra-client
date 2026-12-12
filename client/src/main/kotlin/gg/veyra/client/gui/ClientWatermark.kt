@@ -60,12 +60,11 @@ object ClientWatermark {
     const val POSITION_RIGHT_CENTER = 7
 
     private const val LOGO = "assets/veyra/mainmenu/logo.svg"
-    private const val WORDMARK = "assets/veyra/brand/veyra.svg"
 
     private const val LOGO_SIZE = 17f
     private const val GAP = 5f
     private const val WORDMARK_HEIGHT = 11f
-    private const val WORDMARK_WIDTH = WORDMARK_HEIGHT * (159f / 19f)
+    private const val WORDMARK_WIDTH = WORDMARK_HEIGHT * WORDMARK_ASPECT
 
     private const val SHADOW_OFFSET = 0.5f
     private const val SHADOW_ALPHA = 0.2f
@@ -283,7 +282,7 @@ object ClientWatermark {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(name = LOGO, contentDescription = null, tint = color, modifier = Modifier.size(unit * LOGO_SIZE))
-            Icon(name = WORDMARK, contentDescription = null, tint = color, modifier = Modifier.size(unit * WORDMARK_WIDTH, unit * WORDMARK_HEIGHT))
+            VeyraWordmark(unit * WORDMARK_HEIGHT, color)
         }
     }
 

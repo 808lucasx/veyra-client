@@ -12,10 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.polyfrost.design.ui.ExperimentalDesignUiApi
 import org.polyfrost.design.ui.components.ControlSize
 import org.polyfrost.design.ui.components.TabActivation
@@ -23,13 +21,12 @@ import org.polyfrost.design.ui.components.TabBadgePlacement
 import org.polyfrost.design.ui.components.TabItem
 import org.polyfrost.design.ui.components.TabRow
 import org.polyfrost.design.ui.components.TabStyle
-import org.polyfrost.design.ui.theme.PolyTheme
 import gg.veyra.client.VeyraMainMenuConfig
 import gg.veyra.client.gui.ModIntegrationButton
 import gg.veyra.client.gui.ModIntegrationButtons
-import gg.veyra.client.gui.Outfit
+import gg.veyra.client.gui.SocialTextPrimary
+import gg.veyra.client.gui.VeyraWordmark
 import gg.veyra.client.lobby.StartupOverlay
-import org.polyfrost.design.ui.components.Text
 
 private val NAV_UNDERLINE_WIDTH = 27.dp
 private val NAV_UNDERLINE_HEIGHT = 2.dp
@@ -38,7 +35,7 @@ private val NAV_UNDERLINE_HEIGHT = 2.dp
 internal fun Wordmark(modifier: Modifier = Modifier, mark: Modifier = Modifier, word: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(mark) { LobbyIcon("logo", size = 28.dp) }
-        Box(word) { Text("VEYRA", style = PolyTheme.current.typography.body.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp, fontFamily = Outfit), maxLines = 1, softWrap = false) }
+        VeyraWordmark(17.dp, SocialTextPrimary, word)
     }
 }
 
