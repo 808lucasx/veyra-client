@@ -3,6 +3,7 @@ mod config;
 mod download;
 mod error;
 mod request;
+mod resolver;
 mod response;
 mod service;
 
