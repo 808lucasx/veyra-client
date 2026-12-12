@@ -4190,6 +4190,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "obj-mesh"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "objc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7591,6 +7598,7 @@ dependencies = [
  "inventory",
  "mimalloc",
  "notify",
+ "obj-mesh",
  "open",
  "percent-encoding",
  "plusrenderer",

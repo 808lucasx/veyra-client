@@ -3,7 +3,9 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use bytes::Bytes;
-use veyra_polyplus::colors::Palette as Colors;
+use obj_mesh::Model;
+use veyra_polyplus
+::colors::Palette as Colors;
 use plusrenderer::asset::{self, CosmeticAsset};
 use plusrenderer::container::{CAPABILITIES, ENGINE_CAPABILITIES, MANIFEST, Source};
 use plusrenderer::issues::{Issue, Mode};
@@ -184,18 +186,19 @@ pub struct CosmeticBundle {
     pub sheet: Option<Bytes>,
     pub pet: Option<Bytes>,
     pub engine: Option<Arc<EngineAsset>>,
+    /// What `geometry` or `engine` stands in for, if the bundle has an OBJ instead
+    pub model: Option<Arc<Model>>,
     /// The player's own colors, which only engine bundles take
     pub colors: Colors,
 }
 
 impl PartialEq for CosmeticBundle {
     fn eq(&self, other: &Self) -> bool {
-        let engines = match (&self.engine, &other.engine) {
-            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-            (None, None) => true,
-            _ => false,
-        };
-        engines
+        fn same<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
+            a.as_ref().map(Arc::as_ptr) == b.as_ref().map(Arc::as_ptr)
+        }
+        same(&self.engine, &other.engine)
+            && same(&self.model, &other.model)
             && self.colors == other.colors
             && self.geometry == other.geometry
             && self.animation == other.animation
@@ -228,7 +231,8 @@ impl CosmeticBundle {
             .or_else(|| self.texture.clone())
     }
 
-    pub fn read(files: Vec<(String, Bytes)>, variant: Option<&str>) -> Result<Self, String> {
+    pub fn read(mut files: Vec<(String, Bytes)>, variant: Option<&str>) -> Result<Self, String> {
+        let model = obj_mesh::take(&mut files)?.map(Arc::new);
         let names: Vec<&str> = files
             .iter()
             .map(|(name, _)| name.as_str())
@@ -247,6 +251,7 @@ impl CosmeticBundle {
                 .and_then(&file)
                 .or_else(|| pick(parts.texture)),
             sheet: pick(parts.sheet),
+            model,
             ..Self::default()
         };
 

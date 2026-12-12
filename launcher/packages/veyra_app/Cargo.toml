@@ -67,6 +67,7 @@ image.workspace = true
 
 freya-skia-safe.workspace = true
 plusrenderer.workspace = true
+obj-mesh.workspace = true
 freya.workspace = true
 freya-core.workspace = true
 freya-winit.workspace = true

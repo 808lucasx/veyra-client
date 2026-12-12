@@ -1,10 +1,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use freya::engine::prelude::{SkData, SkImage, SkRect};
 use freya::prelude::*;
+use obj_mesh::{Face, Model, Run, Skin, Texture, Viewport};
 use veyra_polyplus::api;
 use veyra_polyplus::colors::{AURA_SLOT, Palette};
 use plusrenderer::animation::Loop;
@@ -192,6 +194,10 @@ struct Player {
     look: Option<Look>,
     scene: Scene,
     textures: Vec<Option<SkImage>>,
+    /// The slots drawn from an OBJ
+    models: Vec<(u32, Arc<Model>)>,
+    /// `textures` for `draw_models`, if there are any
+    pixels: Vec<Option<Pixels>>,
     effect_textures: Vec<Option<SkImage>>,
     quads: Vec<f32>,
     nameplate: Option<Nameplate>,
@@ -245,22 +251,39 @@ impl Player {
             let projection = Projection::new(&camera.view, [w, fit]);
             self.pose(frame.seconds);
             let (behind, front) = self.effect_quads(&projection);
+            let tint = self.aura.zip(frame.tint);
+            let models = if self.models.is_empty() {
+                None
+            } else {
+                self.draw_models(&camera, pixels, fit * frame.scale, tint)
+            };
             let Some(surface) = self.surface.as_mut() else {
                 return;
             };
-
-            let buffers = self.scene.build(&camera, [w, fit]);
 
             let offscreen = surface.canvas();
             offscreen.clear(skia_safe::Color::TRANSPARENT);
             offscreen.save();
             offscreen.scale((frame.scale, frame.scale));
             offscreen.translate((0., (h - fit) / 2.));
-            let tint = self.aura.zip(frame.tint);
             for quad in &behind {
                 quad.draw(offscreen, &self.effect_textures);
             }
-            draw(offscreen, buffers, &self.textures, tint);
+            match models {
+                Some(image) => {
+                    let (width, height) = (
+                        image.width() as f32 / frame.scale,
+                        image.height() as f32 / frame.scale,
+                    );
+                    let rect =
+                        SkRect::from_xywh((w - width) / 2., (fit - height) / 2., width, height);
+                    offscreen.draw_image_rect(&image, None, rect, &Paint::default());
+                }
+                None => {
+                    let buffers = self.scene.build(&camera, [w, fit]);
+                    draw(offscreen, buffers, &self.textures, tint);
+                }
+            }
             for quad in &front {
                 quad.draw(offscreen, &self.effect_textures);
             }
@@ -312,6 +335,51 @@ impl Player {
             tracing::warn!("effects failed to pose: {err}");
             self.scene.pose(seconds);
         }
+    }
+
+    /// Draws the posed scene around the middle of an image. plusrenderer only builds cubes for
+    /// `draw`, so a look with an OBJ in it takes this painter instead.
+    fn draw_models(
+        &mut self,
+        camera: &Camera,
+        (width, height): (i32, i32),
+        span: f32,
+        tint: Option<(usize, u32)>,
+    ) -> Option<SkImage> {
+        let faces = match faces(&mut self.scene, &self.models) {
+            Ok(faces) => faces,
+            Err(err) => {
+                tracing::debug!("cosmetic models failed to draw: {err}");
+                return None;
+            }
+        };
+        let textures: Vec<Option<Texture>> = self
+            .pixels
+            .iter()
+            .enumerate()
+            .map(|(slot, pixels)| {
+                let pixels = pixels.as_ref()?;
+                let tint = tint.filter(|(tinted, _)| *tinted == slot);
+                Some(Texture {
+                    width: pixels.width,
+                    height: pixels.height,
+                    rgba: &pixels.rgba,
+                    tint: tint.map_or([255; 4], |(_, argb)| argb.rotate_left(8).to_be_bytes()),
+                })
+            })
+            .collect();
+        let viewport = Viewport {
+            view: &camera.view.0,
+            width: width as u32,
+            height: height as u32,
+            span,
+        };
+        let image = Pixels {
+            width: viewport.width,
+            height: viewport.height,
+            rgba: obj_mesh::draw(&faces, &viewport, &textures).into(),
+        };
+        image.image()
     }
 
     /// The frame's particles and trails, far to near, split into those behind and before the player.
@@ -375,6 +443,7 @@ impl Player {
     fn load(&mut self, look: Look) {
         let mut scene = Scene::default();
         let mut textures = vec![decode(&look.skin), None];
+        let mut models = Vec::new();
 
         scene.load_player(PLAYER, if look.slim { Arms::Slim } else { Arms::Wide });
         self.replay = None;
@@ -413,6 +482,7 @@ impl Player {
                     continue;
                 }
                 self.load_engine(&mut scene, &mut textures, index, *slot, engine, colors);
+                models.extend(cosmetic.model.clone().map(|model| (index as u32, model)));
                 continue;
             }
             let Some(body) = body_slot(*slot) else {
@@ -462,6 +532,7 @@ impl Player {
 
             textures.resize(index + 1, None);
             textures[index] = texture;
+            models.extend(cosmetic.model.clone().map(|model| (index as u32, model)));
         }
 
         let emote = look.emote.as_ref();
@@ -472,6 +543,8 @@ impl Player {
             match scene.load_emote(PLAYER, Some(props), asset.clone()) {
                 Ok(()) => {
                     scene.play(PLAYER, 0.);
+                    let model = emote.and_then(|emote| emote.model.clone());
+                    models.extend(model.map(|model| (props as u32, model)));
                     textures.resize(props + 1, None);
                     textures[props] = engine
                         .texture(&Palette::new())
@@ -499,15 +572,41 @@ impl Player {
                 worn.engine.as_deref()?.effect_texture(path)?.image()
             })
             .collect();
+
+        scene.pose(0.);
+        models.retain(
+            |model| match faces(&mut scene, std::slice::from_ref(model)) {
+                Ok(_) => true,
+                Err(err) => {
+                    tracing::warn!("cosmetic model failed to load: {err}");
+                    scene.clear(model.0 as usize);
+                    false
+                }
+            },
+        );
+        self.pixels = match models[..] {
+            [] => Vec::new(),
+            _ => textures
+                .iter()
+                .map(|image| pixels(image.as_ref()?))
+                .collect(),
+        };
         self.solo = None;
         if look.solo {
             // Hidden rather than unloaded, since cosmetics hang off its bones
             scene.set_visible(PLAYER, false);
             scene.pose(0.);
-            self.solo = bounds(&scene.build_mesh(&Affine::IDENTITY).positions);
+            self.solo = match faces(&mut scene, &models) {
+                Ok(faces) if !models.is_empty() => {
+                    let corners = faces.iter().flat_map(|face| face.corners);
+                    bounds(&corners.flatten().collect::<Vec<f32>>())
+                }
+                _ => bounds(&scene.build_mesh(&Affine::IDENTITY).positions),
+            };
         }
         self.scene = scene;
         self.textures = textures;
+        self.models = models;
         self.start = Some(Instant::now());
         self.frame = None;
         self.look = Some(look);
@@ -563,6 +662,33 @@ impl Player {
             }
         }
     }
+}
+
+/// The posed scene, with the slots in `models` drawn from them
+fn faces(scene: &mut Scene, models: &[(u32, Arc<Model>)]) -> Result<Vec<Face>, String> {
+    scene.skin_frame(&Affine::IDENTITY);
+    let skin = &scene.skin;
+    let runs: Vec<Run> = skin
+        .runs
+        .iter()
+        .map(|run| Run {
+            slot: run.texture,
+            start: run.start,
+            count: run.count,
+            cull: run.cull != 0,
+        })
+        .collect();
+    let skin = Skin {
+        positions: &skin.positions,
+        normals: &skin.normals,
+        uvs: &skin.uvs,
+        bones: &skin.bones,
+        runs: &runs,
+        transforms: &scene.skin_transforms,
+        offsets: &scene.skin_offsets,
+    };
+    let models: Vec<(u32, &Model)> = models.iter().map(|(slot, m)| (*slot, &**m)).collect();
+    obj_mesh::faces(&skin, &models)
 }
 
 /// The center and radius around `x, y, z` triples
@@ -905,6 +1031,24 @@ fn utf8(bytes: &[u8]) -> Option<&str> {
     std::str::from_utf8(bytes).ok()
 }
 
+fn pixels(image: &SkImage) -> Option<Pixels> {
+    let size = (image.width(), image.height());
+    let info = ImageInfo::new(size, ColorType::RGBA8888, AlphaType::Unpremul, None);
+    let mut rgba = vec![0; info.compute_min_byte_size()];
+    let read = image.read_pixels(
+        &info,
+        &mut rgba,
+        info.min_row_bytes(),
+        (0, 0),
+        skia_safe::image::CachingHint::Disallow,
+    );
+    read.then(|| Pixels {
+        width: size.0 as u32,
+        height: size.1 as u32,
+        rgba: rgba.into(),
+    })
+}
+
 fn decode(bytes: &Bytes) -> Option<SkImage> {
     let image = SkImage::from_encoded(unsafe { SkData::new_bytes(bytes) })?;
     Some(image.make_raster_image(None, None).unwrap_or(image))
@@ -1094,6 +1238,128 @@ mod tests {
         );
         // The particle sits on the feet, below the view's middle
         assert!(a.y.max(c.y) > 500., "{a:?} {c:?}");
+    }
+
+    /// An upright square, a block wide, in front of the player
+    const PLATE: &str = "o plate\nv -0.5 1 -1\nv 0.5 1 -1\nv 0.5 2 -1\nv -0.5 2 -1\nvt 0.5 0.5\nf 1/1 2/1 3/1 4/1\n";
+
+    fn square_png(color: [u8; 4]) -> Vec<u8> {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(64, 64, image::Rgba(color))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        png.into_inner()
+    }
+
+    /// The red, blue and transparent pixels of a 100 by 100 view from the front
+    fn count(player: &mut Player, tint: Option<(usize, u32)>) -> [usize; 3] {
+        let camera = Camera::orbit(0., 0., CAM_DIST, [0., MODEL_CENTER_Y, 0.]);
+        let image = player.draw_models(&camera, (100, 100), 100., tint).unwrap();
+        let drawn = pixels(&image).unwrap();
+        let mut counts = [0; 3];
+        for [r, _, b, a] in drawn.rgba.as_chunks::<4>().0 {
+            counts[0] += usize::from(*r > 100 && *b == 0);
+            counts[1] += usize::from(*b > 100 && *r == 0);
+            counts[2] += usize::from(*a == 0);
+        }
+        counts
+    }
+
+    fn look(slot: api::BodySlot, worn: Option<CosmeticBundle>, solo: bool) -> Look {
+        Look {
+            skin: square_png([0, 0, 255, 255]).into(),
+            slim: false,
+            cape: None,
+            cosmetics: worn.map(|bundle| (slot, bundle)).into_iter().collect(),
+            emote: None,
+            solo,
+        }
+    }
+
+    #[test]
+    fn obj_cosmetics_draw_over_the_player() {
+        let hat = |extra: Vec<(String, Bytes)>| {
+            let mut files = vec![
+                file("hat.obj", PLATE),
+                file("hat.png", square_png([255, 0, 0, 255])),
+            ];
+            files.extend(extra);
+            CosmeticBundle::read(files, None).unwrap()
+        };
+        let manifest = r#"{"format":1,"kind":"item","id":"hat","geometry":"hat","textures":["hat"],
+            "attach":{"rig":"player","bone":"head"}}"#;
+        let engine = CosmeticBundle::read(
+            vec![
+                file("manifest.json", manifest),
+                file("models/hat.obj", PLATE),
+                file("textures/hat.png", square_png([255, 0, 0, 255])),
+            ],
+            None,
+        )
+        .unwrap();
+        assert!(engine.engine.is_some());
+        for worn in [hat(Vec::new()), engine] {
+            let mut player = Player::default();
+            player.load(look(api::BodySlot::Hat, Some(worn.clone()), false));
+            let [red, blue, _] = count(&mut player, None);
+            // 16 of the 30 units the view spans a block in front of the player, squared
+            assert!((2600..2900).contains(&red), "{red} red pixels");
+            assert!(blue > 500, "{blue} blue pixels");
+            assert_eq!(
+                count(&mut player, Some((FIRST_COSMETIC, 0xff00_0000)))[0],
+                0
+            );
+
+            player.load(look(api::BodySlot::Hat, Some(worn), true));
+            let [red, blue, clear] = count(&mut player, None);
+            assert!(red > 1100 && blue == 0 && clear > 5000);
+            let (_, radius) = player.solo.unwrap();
+            assert!((radius - 8. * 2f32.sqrt()).abs() < 0.01, "{radius}");
+        }
+        let pet = || hat(vec![file("pet.json", r#"{"archetype":"walking"}"#)]);
+        let mut player = Player::default();
+        player.load(look(api::BodySlot::Pet, Some(pet()), false));
+        assert!(
+            player.models.is_empty(),
+            "a roaming pet stays away from the player"
+        );
+        player.load(look(api::BodySlot::Pet, Some(pet()), true));
+        assert!(count(&mut player, None)[0] > 100);
+    }
+
+    #[test]
+    fn emotes_hold_obj_props() {
+        let manifest = r#"{"format":1,"kind":"emote","id":"wave","animations":["wave"],
+            "geometry":"prop","textures":["prop"]}"#;
+        let clip = r#"{"format_version":"1.8.0","animations":{"wave":{"loop":true,"animation_length":2,
+            "bones":{"rightArm":{"rotation":{"0.0":[0,0,0],"1.0":[-120,0,0],"2.0":[0,0,0]}}}}}}"#;
+        let emote = CosmeticBundle::read(
+            vec![
+                file("manifest.json", manifest),
+                file("animations/wave.animation.json", clip),
+                file("models/prop.obj", PLATE),
+                file("mesh.json", r#"{"bones":{"plate":{"parent":"rightArm"}}}"#),
+                file("textures/prop.png", square_png([255, 0, 0, 255])),
+            ],
+            None,
+        )
+        .unwrap();
+        let mut player = Player::default();
+        player.load(Look {
+            emote: Some(emote),
+            ..look(api::BodySlot::Hat, None, false)
+        });
+        player.pose(0.2);
+        assert!(
+            count(&mut player, None)[0] > 500,
+            "the prop shows as the emote starts"
+        );
+        let mut at = |seconds: f32| {
+            player.pose(seconds);
+            let faces = faces(&mut player.scene, &player.models).unwrap();
+            faces.last().unwrap().corners
+        };
+        assert_ne!(at(0.5), at(1.), "the prop follows the arm");
     }
 
     #[test]
