@@ -79,6 +79,7 @@ object DevCosmeticCheck {
         LOGGER.info("Step {}", step.joinToString(" "))
         when (step[0]) {
             "load" -> load(step[1], step.getOrNull(2), step.getOrNull(3))
+            "local" -> loadLocal(step[1].toInt())
             "cmd" -> command(step.drop(1).joinToString(" "))
             "clear" -> DevBundles.clear()
             "emote" -> LOGGER.info("EMOTE {} {}", step[1], DevBundles.get(step[1])?.let { DevBundles.playEmote(it.definition.id, null) })
@@ -133,6 +134,19 @@ object DevCosmeticCheck {
         //?} else {
         /*player.sendChat("/$line")
         *///?}
+    }
+
+    private fun loadLocal(id: Int) {
+        loading = true
+        VeyraClient.SCOPE.launch {
+            runCatching {
+                val definition = LocalWardrobe.definitions.getValue(id)
+                CosmeticCatalog.addLocal(definition, null)
+                CosmeticService.equip(id).getOrThrow()
+                LOGGER.info("LOADED {} in {}", definition.name, definition.preferredSlot())
+            }.onFailure { LOGGER.error("NOT LOADED {}", id, it) }
+            loading = false
+        }
     }
 
     private fun load(name: String, slot: String?, variant: String?) {

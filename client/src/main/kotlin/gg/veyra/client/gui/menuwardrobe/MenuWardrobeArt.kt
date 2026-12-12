@@ -33,6 +33,8 @@ import net.minecraft.resources.Identifier
 import org.polyfrost.compose.backend.asComposeImageBitmap
 import org.polyfrost.compose.render.PolyBitmap
 import gg.veyra.client.cosmetics.CosmeticAssetCache
+import gg.veyra.client.cosmetics.CosmeticCatalog
+import gg.veyra.client.cosmetics.isSharedWardrobe
 import gg.veyra.client.gui.preview.PlayerPreviewRenderer
 import gg.veyra.client.gui.preview.PlayerPreviewSource
 import gg.veyra.client.gui.preview.PreviewSkin
@@ -189,7 +191,7 @@ internal fun CosmeticArt(item: CosmeticUiItem, variantId: Int?, modifier: Modifi
         return
     }
     val (source, tick) = rememberCosmeticPreviewSource(id, item.type)
-    if (item.type == CosmeticType.Aura) {
+    if (item.type == CosmeticType.Aura && CosmeticCatalog.getCosmeticDefinition(id)?.isSharedWardrobe() != true) {
         AuraArt(id, tick, modifier)
         return
     }
@@ -201,7 +203,7 @@ internal fun CosmeticArt(item: CosmeticUiItem, variantId: Int?, modifier: Modifi
     }
     val shown = portrait.value
     if (shown == null) {
-        Box(modifier)
+        ItemArt(item, variantId, modifier)
         return
     }
     Canvas(modifier) { drawFitted(shown) }

@@ -18,10 +18,10 @@ internal class ObjMesh(
         private const val CORNERS = 4
 
         /** Throws [IllegalArgumentException] if the file is malformed or over budget. */
-        fun parse(text: String): ObjMesh = Reader().read(text)
+        fun parse(text: String, detailed: Boolean = false): ObjMesh = Reader(if (detailed) 12_288 else MAX_QUADS).read(text)
     }
 
-    private class Reader {
+    private class Reader(private val faceLimit: Int) {
         private val points = Floats()
         private val directions = Floats()
         private val coordinates = Floats()
@@ -67,7 +67,7 @@ internal class ObjMesh(
         }
 
         private fun quad(vararg corners: IntArray) {
-            require(objects.size < MAX_QUADS) { "more than $MAX_QUADS faces" }
+            require(objects.size < faceLimit) { "more than $faceLimit faces" }
             val flat = faceNormal(corners[0][0], corners[1][0], corners[2][0])
             for ((point, uv, normal) in corners) {
                 for (axis in 0 until 3) {

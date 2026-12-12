@@ -294,7 +294,7 @@ private fun WardrobeContent(online: Boolean, onBack: () -> Unit, onMarketplace: 
 
     fun pickerModel(type: CosmeticType): PickerModel {
         val wheelPicking = view == WardrobeView.Wheel && type == CosmeticType.Emote
-        val entries = items.filter { it.type == type && it.owned }.map { PickerEntry("item-${it.key.tag}", it.name, it.equipped, it) }
+        val entries = items.filter { it.owned && it.inCategory(type) }.map { PickerEntry("item-${it.key.tag}", it.name, it.equipped, it) }
         val chosen = entries.firstOrNull { it.item != null && it.item.key == selectedItem?.key && it.item.type == selectedItem.type }
             .takeUnless { wheelPicking }
         val target = (chosen ?: entries.firstOrNull { it.equipped }).takeUnless { wheelPicking }
@@ -345,7 +345,7 @@ private fun WardrobeContent(online: Boolean, onBack: () -> Unit, onMarketplace: 
         )
     }
 
-    val facesBack = pickerType in BACK_VIEW_TYPES && pickerType != CosmeticType.Wings
+    val facesBack = pickerType in BACK_VIEW_TYPES
     LaunchedEffect(rotation) {
         snapshotFlow { rotation.yaw }.collect { LobbyWardrobe.turn = it - FACING_CAMERA }
     }

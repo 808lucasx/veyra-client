@@ -709,7 +709,8 @@ object CosmeticCatalog {
             } finally {
                 CosmeticLoadProgress.onAssetsComplete(assetsToken)
             }
-            runSuspendCatching { CosmeticAssetCache.preloadDefinitions(rest) }
+            // The shared collection is large. Visible players and previews load its bundles on demand.
+            runSuspendCatching { CosmeticAssetCache.preloadDefinitions(rest.filterNot { it.isSharedWardrobe() }) }
                 .onFailure { LOGGER.error("Failed to preload owned cosmetic assets", it) }
             runSuspendCatching { CosmeticAssetCache.evictObsoleteDirs() }
                 .onFailure { LOGGER.error("Failed to remove outdated cosmetic downloads", it) }

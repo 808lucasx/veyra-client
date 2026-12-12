@@ -119,7 +119,12 @@ internal data class CosmeticUiItem(
     val equippedCosmeticId: Int? = equippedVariantId,
     val memberIds: Set<Int> = emptySet(),
     val grouped: Boolean = false,
+    val shoulderPet: Boolean = false,
 ) {
+    // Keep the attachment slot when browsing a shoulder companion in Pets.
+    fun inCategory(category: CosmeticType): Boolean =
+        type == category || (category == CosmeticType.Pet && shoulderPet)
+
     val id: Int get() = groupId
     val key: CosmeticGroupKey get() = CosmeticGroupKey(groupId, grouped)
     val hasVariants: Boolean get() = variants.size > 1

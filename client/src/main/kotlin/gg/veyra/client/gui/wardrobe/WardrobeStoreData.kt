@@ -125,7 +125,7 @@ internal fun buildWardrobeEntries(
 ): List<WardrobeEntry> {
     val needle = query.trim()
     fun matches(name: String) = needle.isEmpty() || name.contains(needle, ignoreCase = true)
-    fun owned(type: CosmeticType) = items.filter { it.owned && it.type == type && matches(it.name) }
+    fun owned(type: CosmeticType) = items.filter { it.owned && it.inCategory(type) && matches(it.name) }
     fun shop(type: CosmeticType) = store.byType[type].orEmpty()
         .filter { !it.fullyOwned(ownedIds) && matches(it.name) }
         .sortedFor(sort)

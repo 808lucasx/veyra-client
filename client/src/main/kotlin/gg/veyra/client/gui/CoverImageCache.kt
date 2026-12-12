@@ -10,6 +10,7 @@ import org.polyfrost.compose.backend.asComposeImageBitmap
 import org.polyfrost.compose.render.PolyBitmap
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.VeyraConfig
+import gg.veyra.client.cosmetics.LocalWardrobe
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,8 @@ object CoverImageCache {
 
         return withContext(Dispatchers.IO) {
             runSuspendCatching {
-                val bytes = VeyraClient.HTTP.get("${VeyraConfig.apiUrl}/asset/$assetId").body<ByteArray>()
+                val bytes = if (LocalWardrobe.contains(assetId)) LocalWardrobe.cover(assetId)
+                    else VeyraClient.HTTP.get("${VeyraConfig.apiUrl}/asset/$assetId").body<ByteArray>()
                 PolyBitmap.decode(bytes)!!.asComposeImageBitmap()
             }.onFailure {
                 retryAt[assetId] = System.currentTimeMillis() + RETRY_DELAY_MS

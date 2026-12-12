@@ -49,6 +49,9 @@ import org.polyfrost.design.ui.components.themedSurface
 import org.polyfrost.design.ui.theme.PolyTheme
 import gg.veyra.client.cosmetics.BundleCatalog
 import gg.veyra.client.cosmetics.CosmeticCatalog
+import gg.veyra.client.cosmetics.LocalWardrobe
+import gg.veyra.client.cosmetics.isSharedWardrobe
+import gg.veyra.client.gui.rememberCoverImage
 import gg.veyra.client.cosmetics.CosmeticEquipment
 import gg.veyra.client.cosmetics.MojangCape
 import gg.veyra.client.cosmetics.FeaturedBundle
@@ -98,7 +101,7 @@ private val ACCESSORY_SLOTS = listOf(
     CosmeticType.Boots,
 )
 
-internal class RailSlot(val type: CosmeticType, val item: CosmeticUiItem?, val cape: MojangCape?) {
+internal class RailSlot(val type: CosmeticType, val item: CosmeticUiItem?, val cape: MojangCape?, val count: Int) {
     val name: String? get() = item?.name ?: cape?.name
 }
 
@@ -109,6 +112,7 @@ internal fun railGroups(items: List<CosmeticUiItem>, mojangCapes: List<MojangCap
         type,
         items.firstOrNull { it.type == type && it.equipped },
         if (type == CosmeticType.Cape) mojangCapes.firstOrNull { it.active } else null,
+        items.count { it.owned && it.inCategory(type) },
     )
     fun allowed(type: CosmeticType) = online || type == CosmeticType.Cape
     return listOf(
@@ -206,7 +210,7 @@ private fun SlotRow(slot: RailSlot, active: Boolean, requester: FocusRequester, 
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(slot.type.displayName, color = SelectionDefaults.itemContentColor(active), style = theme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
-            Text(name ?: "Empty", color = SelectionDefaults.itemSecondaryColor(active), style = theme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
+            Text(name ?: if (slot.count > 0) "${slot.count} available" else "Empty", color = SelectionDefaults.itemSecondaryColor(active), style = theme.typography.small, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
         }
     }
 }
@@ -214,7 +218,9 @@ private fun SlotRow(slot: RailSlot, active: Boolean, requester: FocusRequester, 
 @Composable
 internal fun ItemArt(item: CosmeticUiItem, variantId: Int?, modifier: Modifier, alignment: Alignment = Alignment.Center) {
     val id = item.artId(variantId) ?: item.variants.firstOrNull()?.id
-    val cover = rememberRemoteImage(id?.let { CosmeticCatalog.getDefinition(it)?.coverUrl })
+    val local = id != null && LocalWardrobe.contains(id)
+    val definition = id?.let { CosmeticCatalog.getDefinition(it) }
+    val cover = if (local) rememberCoverImage(id) else rememberRemoteImage(definition?.coverUrl)
     Box(modifier, contentAlignment = Alignment.Center) {
         if (cover != null) {
             Image(
@@ -222,7 +228,7 @@ internal fun ItemArt(item: CosmeticUiItem, variantId: Int?, modifier: Modifier, 
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 alignment = alignment,
-                contentScale = ContentScale.Crop,
+                contentScale = if (local || definition?.isSharedWardrobe() == true) ContentScale.Fit else ContentScale.Crop,
                 filterQuality = FilterQuality.None,
             )
         } else {

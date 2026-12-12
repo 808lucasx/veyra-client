@@ -3,6 +3,9 @@ package gg.veyra.client.cosmetics.assets
 import net.minecraft.resources.Identifier
 import org.polyfrost.plusrenderer.CosmeticAsset
 import gg.veyra.VeyraConstants
+import gg.veyra.client.cosmetics.CosmeticCatalog
+import gg.veyra.client.cosmetics.LocalWardrobe
+import gg.veyra.client.cosmetics.isSharedWardrobe
 import gg.veyra.client.bedrock.geometry.PlayerModelBone
 import gg.veyra.client.cosmetics.CosmeticRevision
 import gg.veyra.client.cosmetics.colors.CosmeticPalettes
@@ -60,7 +63,11 @@ internal object AttachedCosmeticParser {
             path.endsWith(".geo.json") && !path.endsWith("player.geo.json")
         }
         val model = try {
-            if (geometryAsset == null) MeshBundles.find(root) else null
+            if (geometryAsset == null) {
+                val detailed = LocalWardrobe.contains(cosmeticId) ||
+                    CosmeticCatalog.getCosmeticDefinition(cosmeticId)?.isSharedWardrobe() == true
+                MeshBundles.find(root, detailed)
+            } else null
         } catch (ex: RuntimeException) {
             logger.error("Cosmetic {} has a broken OBJ model", cosmeticId, ex)
             bundleFailure()

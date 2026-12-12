@@ -523,7 +523,8 @@ object CosmeticAssetCache {
         val hashChanged = !hashManager.isCurrent(hashKey, definition.hash)
         val needsDownload = hashChanged || !cosmeticDir.toFile().exists()
 
-        if (url == null) {
+        val privatePack = LocalWardrobe.contains(definition.id)
+        if (url == null && !privatePack) {
             if (!needsDownload) return true
             if (definition.downloadDeferred()) return false
             val failure = recordDownloadFailure(hashKey, definition.hash, null, null)
@@ -539,7 +540,8 @@ object CosmeticAssetCache {
             }
             val limits = definition.type.archiveLimits()
             try {
-                val bytes = download(url, limits.maxDownloadBytes)
+                val bytes = if (privatePack) LocalWardrobe.bytes(definition, limits.maxDownloadBytes)
+                    else download(requireNotNull(url), limits.maxDownloadBytes)
                 verifyHash(definition.hash, "Cosmetic ${definition.id}", bytes)
                 if (definition.type == CosmeticType.Nameplate) {
                     storeNameplateBundle(bytes, cosmeticDir)

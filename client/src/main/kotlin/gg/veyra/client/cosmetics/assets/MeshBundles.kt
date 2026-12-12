@@ -266,12 +266,12 @@ internal object MeshBundles {
      * The OBJ the bundle in [root] is drawn from, or null if it has none or has Bedrock geometry as well.
      * Throws [IllegalArgumentException] or a JSON error if the model or its layout is malformed.
      */
-    fun find(root: Path): MeshBundle? {
+    fun find(root: Path, detailed: Boolean = false): MeshBundle? {
         val files = DiskAssetReader.walk(root) { path -> path.split('/').none { it.startsWith("._") } }
         if (files.any { it.relativePath.endsWith(".geo.json") && !it.relativePath.endsWith("player.geo.json") }) return null
         val model = files.firstOrNull { it.relativePath.lowercase().endsWith(MODEL) } ?: return null
         val text = model.open().use { it.readAtMost(MAX_MODEL_BYTES) }.toString(Charsets.UTF_8)
         val layout = root.resolve(LAYOUT).takeIf { Files.isRegularFile(it) }?.let { Files.readString(it) }
-        return MeshBundle(CosmeticMesh(ObjMesh.parse(text), MeshLayout.parse(layout)), model.relativePath)
+        return MeshBundle(CosmeticMesh(ObjMesh.parse(text, detailed), MeshLayout.parse(layout)), model.relativePath)
     }
 }

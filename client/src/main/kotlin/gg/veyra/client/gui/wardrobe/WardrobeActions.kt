@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.cosmetics.CosmeticCatalog
+import gg.veyra.client.cosmetics.isSharedWardrobe
 import gg.veyra.client.cosmetics.CosmeticGroupView
 import gg.veyra.client.cosmetics.CosmeticService
 import gg.veyra.client.cosmetics.MojangCape
@@ -275,6 +276,7 @@ internal fun cosmeticItems(): List<CosmeticUiItem> {
             CosmeticUiItem(
                 groupId = group.groupId,
                 grouped = group.grouped,
+                shoulderPet = group.type == CosmeticType.Shoulder && shown.variants.any { it.isSharedWardrobe() },
                 type = group.type,
                 name = group.name,
                 collection = "${group.type.displayName} Collection",

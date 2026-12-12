@@ -1,6 +1,6 @@
 mod.name = "Veyra"
 mod.id = "veyra"
-mod.version = "1.0.2"
+mod.version = "1.0.6"
 mod.group = "gg.veyra"
 
 deps.fabric_loader = "0.19.5"

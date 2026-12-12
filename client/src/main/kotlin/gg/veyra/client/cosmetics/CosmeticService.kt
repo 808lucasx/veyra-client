@@ -215,6 +215,11 @@ object CosmeticService {
         if (BodySlot.Aura in all) CosmeticColors.auraEquipStarted(all[BodySlot.Aura])
         val local = all.filter { (slot, id) -> (id != null && CosmeticCatalog.isLocal(id)) || CosmeticCatalog.hasLocalSlot(slot) }
         if (local.isNotEmpty()) {
+            for (id in local.values.filterNotNull()) {
+                if (LocalWardrobe.contains(id) && !CosmeticAssetCache.ensureCosmeticLoaded(id)) {
+                    return Result.failure(IllegalStateException("Could not load the local cosmetic."))
+                }
+            }
             ClientPlatform.runOnMainSync {
                 for ((slot, id) in local) CosmeticCatalog.setLocalSlot(slot, id?.takeIf(CosmeticCatalog::isLocal))
             }
