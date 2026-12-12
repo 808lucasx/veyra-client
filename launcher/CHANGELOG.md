@@ -2,6 +2,16 @@
 
 Veyra Client launcher. Earlier history belongs to upstream OneLauncher (see `UPSTREAM.md`).
 
+## 0.2.0 (2026-12-12)
+
+### Features
+
+- The 3D wardrobe draws OBJ cosmetics: cosmetics, pets and emote props made from OBJ models now show in the wardrobe preview.
+
+### Fixes
+
+- Discord rich presence shows you as playing Veyra, with the Veyra logo. Turn it on or off under Settings → Discord RPC.
+
 ## 0.1.1 (2026-12-11)
 
 ### Fixes
