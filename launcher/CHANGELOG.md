@@ -2,6 +2,12 @@
 
 Veyra Client launcher. Earlier history belongs to upstream OneLauncher (see `UPSTREAM.md`).
 
+## 0.2.1 (2026-12-12)
+
+### Fixes
+
+- Discord rich presence keeps showing "Playing Veyra" after the launcher closes on launch: the game now sends it itself.
+
 ## 0.2.0 (2026-12-12)
 
 ### Features
