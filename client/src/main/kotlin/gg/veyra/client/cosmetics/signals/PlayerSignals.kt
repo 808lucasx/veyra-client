@@ -258,8 +258,6 @@ object PlayerSignals {
         val elapsed = record.begin(player, level, player.tickCount, player.x, player.y, player.z, player.yRot)
         record.edges(player.hurtTime, player.deathTime, player.isSleeping)
         val feet = player.blockPosition()
-        val head = BlockPos.containing(player.x, player.boundingBox.maxY, player.z)
-        val biome = level.getBiome(feet)
         val inWater = player.isInWater
         val riding = player.isPassenger
         val onGround = player.onGround()
@@ -267,15 +265,19 @@ object PlayerSignals {
         record.set(IS_SPRINTING, player.isSprinting)
         record.set(IS_SWIMMING, player.isSwimming)
         record.set(IS_IN_WATER, inWater)
-        record.set(IS_IN_RAIN, level.isRainingAt(feet) || level.isRainingAt(head))
-        record.set(IS_IN_SNOW, snowsAt(level, head))
+        if (record.environmentDue(feet.x, feet.y, feet.z, player.tickCount)) {
+            val head = BlockPos.containing(player.x, player.boundingBox.maxY, player.z)
+            val biome = level.getBiome(feet)
+            record.set(IS_IN_RAIN, level.isRainingAt(feet) || level.isRainingAt(head))
+            record.set(IS_IN_SNOW, snowsAt(level, head))
+            record.set(BIOME_TEMPERATURE, biome.value().baseTemperature)
+            record.set(IS_IN_OCEAN, OCEANS.any { biome.`is`(it) })
+            record.set(DIMENSION, dimension(level).toFloat())
+        }
         record.set(IS_ON_FIRE, player.displayFireAnimation())
         record.set(IS_HURT, player.hurtTime > 0)
         record.set(IS_SLEEPING, player.isSleeping)
         record.set(IS_EMOTING, emoting(player))
-        record.set(BIOME_TEMPERATURE, biome.value().baseTemperature)
-        record.set(IS_IN_OCEAN, OCEANS.any { biome.`is`(it) })
-        record.set(DIMENSION, dimension(level).toFloat())
         record.timeOfDay(dayFraction(dayTime(level)), elapsed)
         val airborne = !onGround && !inWater && !riding && !player.isInLava && !player.onClimbable()
         val localFlying = if (player === Minecraft.getInstance().player) player.abilities.flying else null
@@ -363,9 +365,6 @@ object PlayerSignals {
     private fun tick(record: PlayerSignalRecord, player: PlayerEntity, world: ClientWorld) {
         val elapsed = record.begin(player, world, player.ticks, player.x, player.y, player.z, player.yaw)
         record.edges(player.damagedTimer, player.deathTicks, player.isSleeping)
-        val feet = BlockPos(player.x, player.y, player.z)
-        val head = BlockPos(player.x, player.shape.maxY, player.z)
-        val biome = world.getBiome(feet)
         val inWater = player.isInWater
         val riding = player.isRiding
         val onGround = player.onGround
@@ -373,15 +372,23 @@ object PlayerSignals {
         record.set(IS_SPRINTING, player.isSprinting)
         record.set(IS_SWIMMING, inWater && !onGround)
         record.set(IS_IN_WATER, inWater)
-        record.set(IS_IN_RAIN, world.isRaining(feet) || world.isRaining(head))
-        record.set(IS_IN_SNOW, snowsAt(world, head))
+        val feetX = Math.floor(player.x).toInt()
+        val feetY = Math.floor(player.y).toInt()
+        val feetZ = Math.floor(player.z).toInt()
+        if (record.environmentDue(feetX, feetY, feetZ, player.ticks)) {
+            val feet = BlockPos(feetX, feetY, feetZ)
+            val head = BlockPos(player.x, player.shape.maxY, player.z)
+            val biome = world.getBiome(feet)
+            record.set(IS_IN_RAIN, world.isRaining(feet) || world.isRaining(head))
+            record.set(IS_IN_SNOW, snowsAt(world, head))
+            record.set(BIOME_TEMPERATURE, biome.temperature)
+            record.set(IS_IN_OCEAN, biome.id in OCEAN_BIOME_IDS)
+            record.set(DIMENSION, dimension(world.dimension.id).toFloat())
+        }
         record.set(IS_ON_FIRE, player.isOnFire)
         record.set(IS_HURT, player.damagedTimer > 0)
         record.set(IS_SLEEPING, player.isSleeping)
         record.set(IS_EMOTING, emoting(player))
-        record.set(BIOME_TEMPERATURE, biome.temperature)
-        record.set(IS_IN_OCEAN, biome.id in OCEAN_BIOME_IDS)
-        record.set(DIMENSION, dimension(world.dimension.id).toFloat())
         record.timeOfDay(dayFraction(world.timeOfDay), elapsed)
         val airborne = !onGround && !inWater && !riding && !player.isInLava && !player.isClimbing
         val localFlying = if (player === Minecraft.getInstance().player) player.abilities.flying else null

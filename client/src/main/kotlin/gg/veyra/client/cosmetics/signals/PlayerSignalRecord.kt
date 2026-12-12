@@ -40,6 +40,26 @@ class PlayerSignalRecord internal constructor() {
     private var curYawSpeed = 0f
     private var prevTime = 0f
     private var curTime = 0f
+    private var envTick = 0
+    private var envX = 0
+    private var envY = 0
+    private var envZ = 0
+    private var envKnown = false
+
+    /**
+     * Rain, snow, biome, ocean and dimension only change when the player moves to another block or the weather
+     * rolls over, so they are looked up once per block and at most once a second instead of every tick.
+     */
+    internal fun environmentDue(x: Int, y: Int, z: Int, tick: Int): Boolean {
+        val elapsed = tick - envTick
+        if (envKnown && elapsed in 0 until ENV_REFRESH_TICKS && x == envX && y == envY && z == envZ) return false
+        envKnown = true
+        envTick = tick
+        envX = x
+        envY = y
+        envZ = z
+        return true
+    }
 
     operator fun get(signal: Int): Float = values[signal]
 
@@ -105,6 +125,7 @@ class PlayerSignalRecord internal constructor() {
             hurtTime = 0
             deathTime = 0
             sleeping = false
+            envKnown = false
             elapsed = 0
         } else {
             elapsed = max(1, tick - this.tick)
@@ -218,6 +239,7 @@ class PlayerSignalRecord internal constructor() {
 
     private companion object {
         const val SMOOTHING_TICKS = 3
+        const val ENV_REFRESH_TICKS = 20
         const val EVENT_BITS = 7
         const val EVENT_LIFETIME_NANOS = 1_000_000_000L
     }
