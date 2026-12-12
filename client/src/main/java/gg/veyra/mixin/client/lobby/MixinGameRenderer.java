@@ -26,9 +26,14 @@ public class MixinGameRenderer {
         return LobbyScene.ownsFrame() ? null : original;
     }
 
-    @Inject(method = "extract", at = @At("RETURN"))
+    // Publish the current camera and avatar positions before Compose samples the tags.
+    //? if >= 26.2 {
+    @Inject(method = "extract", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V"))
+    //?} else {
+    /*@Inject(method = "extract", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V"))
+    *///?}
     private void veyra$extractLobby(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
-        if (advanceGameTime) LobbyScene.onExtractEnd((GameRenderer) (Object) this, deltaTracker);
+        if (advanceGameTime) LobbyScene.extractLobby((GameRenderer) (Object) this, deltaTracker);
     }
     //?}
 
@@ -156,7 +161,7 @@ public class MixinGameRenderer {
 
     @Inject(method = "render(FJ)V", at = @At("HEAD"))
     private void veyra$beginLobbyRender(float tickDelta, long startTime, CallbackInfo ci) {
-        LobbyScene.onRenderHead();
+        LobbyScene.onRenderHead(tickDelta);
     }
 
     @Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;renderWorld(FJ)V", shift = At.Shift.AFTER))

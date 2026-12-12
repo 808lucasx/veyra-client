@@ -18,21 +18,13 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
 object LobbyGrab {
-    private const val NANOS = 1_000_000_000.0
     private const val TICK_SECONDS = 0.05
     private const val NECK = 1.4
-    private const val ROD = 0.85
-    private const val GRAVITY = 30.0
-    private const val DAMPING = 0.8
-    private const val SUBSTEPS = 4
-    private const val MAX_SWING = 70.0
-    private const val FOLLOW_RATE = 16.0
     private const val MAX_REACH = 10.0
     private const val MIN_LIFT = 0.45
     private const val MAX_LIFT = 3.5
@@ -93,17 +85,9 @@ object LobbyGrab {
         var neckY = 0.0
         var perRight = 1.0
         var perUp = 1.0
-        var u = 0.0
-        var v = 0.0
         var targetU = 0.0
         var targetV = MIN_LIFT
-        var bobU = 0.0
-        var bobV = -ROD
-        var lastBobU = 0.0
-        var lastBobV = -ROD
-        var swing = 0.0
-        var lastSwing = 0.0
-        var tickNanos = System.nanoTime()
+        val motion = LobbyDragMotion()
     }
 
     private class Drop(val avatar: LobbyAvatar, val from: Vec3, val to: Vec3, val ticks: Int, val hop: Double, val home: Boolean) {
@@ -196,7 +180,8 @@ object LobbyGrab {
         }
         val hold = held
         if (hold != null) {
-            if (avatar === hold.avatar && usable(avatar)) step(hold) else cancel()
+            if (avatar !== hold.avatar || !usable(avatar)) cancel()
+            else if (controller(avatar).playing !== pose()) play(hold)
             return
         }
         val falling = drop ?: return
@@ -219,11 +204,11 @@ object LobbyGrab {
         avatar.setOldPosAndRot()
     }
 
-    fun steer(avatar: LobbyAvatar): Boolean {
+    fun steer(avatar: LobbyAvatar, elapsed: Double): Boolean {
         val hold = held
         val active = hold?.avatar === avatar || drop?.avatar === avatar
         if (!active) return false
-        if (hold != null) lean(hold)
+        if (hold != null) move(hold, elapsed)
         val yaw = cameraYaw + TURN_AROUND
         val head = avatar.position().add(0.0, HEAD_HEIGHT, 0.0)
         val flat = sqrt((eye.x - head.x) * (eye.x - head.x) + (eye.z - head.z) * (eye.z - head.z))
@@ -254,21 +239,18 @@ object LobbyGrab {
         hold.targetV = ((ndcY - hold.neckY) / hold.perUp).coerceIn(MIN_LIFT, MAX_LIFT)
     }
 
-    private fun step(hold: Hold) {
-        val fromU = hold.u
-        val fromV = hold.v
-        val follow = 1.0 - exp(-FOLLOW_RATE * TICK_SECONDS)
-        hold.u += (hold.targetU - hold.u) * follow
-        hold.v += (hold.targetV - hold.v) * follow
-        hold.lastSwing = hold.swing
-        hold.swing = swing(hold, fromU, fromV) * if (Motion.reduced) CALM_SWING else 1.0
-        hold.tickNanos = System.nanoTime()
+    private fun move(hold: Hold, elapsed: Double) {
+        val motion = hold.motion
+        motion.advance(hold.targetU, hold.targetV, elapsed)
         val avatar = hold.avatar
-        val head = avatar.yHeadRot
-        avatar.place(within(avatar.rest.pos, hold.anchor.add(right.x * hold.u, hold.v, right.z * hold.u)), avatar.yBodyRot)
-        avatar.yHeadRot = head
+        val at = hold.anchor.add(right.x * motion.u, motion.v, right.z * motion.u)
+        avatar.setPos(within(avatar.rest.pos, at))
+        // Already sampled for this frame. Vanilla must not interpolate it a second time.
+        avatar.setOldPosAndRot()
         avatar.pose = Pose.STANDING
-        if (controller(avatar).playing !== pose()) play(hold)
+        val emote = controller(avatar).playing?.takeIf { it === pose() } ?: return
+        val roll = -Math.toDegrees(motion.swing) * if (Motion.reduced) CALM_SWING else 1.0
+        emote.scene.query(SWING_QUERY, roll.toFloat())
     }
 
     private fun within(rest: Vec3, at: Vec3): Vec3 {
@@ -278,25 +260,6 @@ object LobbyGrab {
         if (reach <= MAX_REACH) return at
         val share = MAX_REACH / reach
         return Vec3(rest.x + dx * share, at.y, rest.z + dz * share)
-    }
-
-    private fun swing(hold: Hold, fromU: Double, fromV: Double): Double {
-        val dt = TICK_SECONDS / SUBSTEPS
-        val keep = 1.0 - DAMPING * dt
-        val limit = Math.toRadians(MAX_SWING)
-        for (i in 1..SUBSTEPS) {
-            val share = i.toDouble() / SUBSTEPS
-            val pivotU = Mth.lerp(share, fromU, hold.u)
-            val pivotV = Mth.lerp(share, fromV, hold.v)
-            val nextU = hold.bobU + (hold.bobU - hold.lastBobU) * keep
-            val nextV = hold.bobV + (hold.bobV - hold.lastBobV) * keep - GRAVITY * dt * dt
-            hold.lastBobU = hold.bobU
-            hold.lastBobV = hold.bobV
-            val angle = atan2(nextU - pivotU, pivotV - nextV).coerceIn(-limit, limit)
-            hold.bobU = pivotU + sin(angle) * ROD
-            hold.bobV = pivotV - cos(angle) * ROD
-        }
-        return Math.toDegrees(atan2(hold.bobU - hold.u, hold.v - hold.bobV))
     }
 
     private fun dropping(avatar: LobbyAvatar, from: Vec3, to: Vec3, home: Boolean): Drop {
@@ -367,12 +330,6 @@ object LobbyGrab {
         }
     }
 
-    private fun lean(hold: Hold) {
-        val emote = controller(hold.avatar).playing?.takeIf { it === pose() } ?: return
-        val partial = ((System.nanoTime() - hold.tickNanos) / NANOS / TICK_SECONDS).coerceIn(0.0, 1.0)
-        val roll = -Mth.lerp(partial, hold.lastSwing, hold.swing).coerceIn(-MAX_SWING, MAX_SWING)
-        emote.scene.query(SWING_QUERY, roll.toFloat())
-    }
 
     private fun emote(flail: Double): Emote? {
         val arm = ARM_SWING * flail

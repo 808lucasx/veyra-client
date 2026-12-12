@@ -48,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -926,7 +925,6 @@ private fun BoxScope.SceneTags(lobby: LobbyShell, feed: LobbyFeed, root: IntSize
     val accent = PolyTheme.accent
     SideEffect {
         LobbyHologram.accent = accent.toArgb() and 0xFFFFFF
-        feed.root = root
     }
     val tags by feed.tags
     val gifted by remember { derivedStateOf { LobbyGift.anchor != null } }
@@ -954,9 +952,11 @@ private fun BoxScope.SceneTags(lobby: LobbyShell, feed: LobbyFeed, root: IntSize
                 Modifier.align(Alignment.TopStart).layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                     layout(0, 0) {
-                        spot.at.longValue
-                        val live = spot.label ?: label
-                        placeable.placeWithLayer(live.pixelX(root.width) - placeable.width / 2, live.pixelY(root.height) - placeable.height - notch)
+                        // Only the layer moves. Keep fractional pixels and leave text layout alone.
+                        placeable.placeWithLayer(0, -placeable.height - notch) {
+                            translationX = (spot.x.floatValue + 1f) * 0.5f * root.width - placeable.width * 0.5f
+                            translationY = (1f - spot.y.floatValue) * 0.5f * root.height
+                        }
                     }
                 },
             )
@@ -968,11 +968,9 @@ internal class LobbyFeed {
     val chrome = mutableFloatStateOf(LobbyScene.overlayAlpha)
     val depart = mutableFloatStateOf(LobbyScene.departProgress)
     val tags = mutableStateOf(emptyList<LobbyScene.Label>(), SameTags)
-    var root = IntSize.Zero
     var glass: (() -> Unit)? = null
     private val spots = HashMap<String, TagSpot>()
     private var placed: List<LobbyScene.Label>? = null
-    private var placedRoot = IntSize.Zero
 
     fun pull() {
         chrome.floatValue = if (LobbyWardrobe.open) 1f else LobbyScene.overlayAlpha
@@ -984,14 +982,13 @@ internal class LobbyFeed {
     }
 
     private fun place(labels: List<LobbyScene.Label>) {
-        if (labels === placed && root == placedRoot) return
+        if (labels === placed) return
         placed = labels
-        placedRoot = root
         for (i in labels.indices.reversed()) {
             val label = labels[i]
             val spot = spot(label.name)
-            spot.label = label
-            spot.at.longValue = (label.pixelX(root.width).toLong() shl 32) or (label.pixelY(root.height).toLong() and 0xFFFFFFFFL)
+            spot.x.floatValue = label.x
+            spot.y.floatValue = label.y
         }
         if (spots.size > labels.size) spots.keys.retainAll { name -> labels.any { it.name == name } }
     }
@@ -1004,13 +1001,9 @@ internal class LobbyFeed {
 }
 
 internal class TagSpot {
-    var label: LobbyScene.Label? = null
-    val at = mutableLongStateOf(Long.MIN_VALUE)
+    val x = mutableFloatStateOf(0f)
+    val y = mutableFloatStateOf(0f)
 }
-
-private fun LobbyScene.Label.pixelX(width: Int): Int = ((x + 1f) * 0.5f * width).roundToInt()
-
-private fun LobbyScene.Label.pixelY(height: Int): Int = ((1f - y) * 0.5f * height).roundToInt()
 
 private object SameTags : SnapshotMutationPolicy<List<LobbyScene.Label>> {
     override fun equivalent(a: List<LobbyScene.Label>, b: List<LobbyScene.Label>): Boolean =

@@ -20,10 +20,11 @@ public class MixinGameRendererShellScene {
     private void veyra$extractLobbyBehindShell(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
         Screen screen = ClientPlatform.INSTANCE.currentScreen();
         TerrainCard.sweep(screen);
-        if (advanceGameTime) return;
-        if (screen instanceof ShellScreen shellScreen && shellScreen.getShell() == ScreenShell.Lobby) {
-            LobbyScene.onExtractEnd((GameRenderer) (Object) this, deltaTracker);
+        if (!advanceGameTime && screen instanceof ShellScreen shellScreen && shellScreen.getShell() == ScreenShell.Lobby) {
+            LobbyScene.extractLobby((GameRenderer) (Object) this, deltaTracker);
         }
+        //? if >= 26.3
+        LobbyScene.finishExtraction((GameRenderer) (Object) this);
     }
 }
 //?} elif = 1.8.9 {

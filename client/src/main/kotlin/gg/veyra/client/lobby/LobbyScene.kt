@@ -213,6 +213,7 @@ object LobbyScene {
         var drawn = false
         var unstartedTicks = 0
         var frameTime = 0.0
+        var framePartial = 0f
         var frameLook: Vec3 = Vec3(0.0, 0.0, 0.0)
         val worn = HashMap<UUID, List<AttachedCosmetic>>()
         val requestedCosmetics = HashSet<Int>()
@@ -2007,7 +2008,7 @@ object LobbyScene {
 
     //? if >= 26.1 {
     @JvmStatic
-    fun onExtractEnd(renderer: GameRenderer, deltaTracker: DeltaTracker) {
+    fun extractLobby(renderer: GameRenderer, deltaTracker: DeltaTracker) {
         val scene = shown() ?: return
         guarded("extract") {
             extractScene(renderer, deltaTracker, scene)
@@ -2015,6 +2016,16 @@ object LobbyScene {
         //? if >= 26.3
         if (live == null) runCatching { LobbyCompat.renderState(renderer).shouldRenderLevel = false }
     }
+
+    //? if >= 26.3 {
+    // Vanilla clears the effect list after extracting the GUI.
+    @JvmStatic
+    fun finishExtraction(renderer: GameRenderer) {
+        if (live?.extracted == true && LobbySky.effects != LobbyEffects.OFF) {
+            LobbyCompat.renderState(renderer).requestedPostEffects.add(LobbySky.postEffect())
+        }
+    }
+    //?}
 
     private fun extractScene(renderer: GameRenderer, deltaTracker: DeltaTracker, scene: Live) {
         val mc = Minecraft.getInstance()
@@ -2031,6 +2042,7 @@ object LobbyScene {
             //? if < 26.2
             /*mc.levelRenderer.update(camera)*/
             val partialTicks = drivenPartial() ?: deltaTracker.getGameTimeDeltaPartialTick(false)
+            scene.framePartial = partialTicks
             val state = LobbyCompat.renderState(renderer)
             val access = renderer as GameRendererAccessor
             //? if >= 26.3
@@ -2060,7 +2072,6 @@ object LobbyScene {
             }
             //? if >= 26.3 {
             state.levelRenderState.playerRenderState.hasPlayer = false
-            if (LobbySky.effects != LobbyEffects.OFF) state.requestedPostEffects.add(LobbySky.postEffect())
             //?}
             shapeFog(scene, state.levelRenderState.cameraRenderState.fogData)
             hideUnrevealedBlockEntities(state.levelRenderState.blockEntityRenderStates)
@@ -2076,7 +2087,11 @@ object LobbyScene {
     }
     //?} else {
     /*@JvmStatic
+    //? if = 1.8.9 {
+    /^fun onRenderHead(tickDelta: Float) {^/
+    //?} else {
     fun onRenderHead() {
+    //?}
         val scene = shown() ?: return
         val mc = Minecraft.getInstance()
         //? if > 1.8.9
@@ -2087,8 +2102,11 @@ object LobbyScene {
             sample(mc)
             begin(scene)
             advanceDriven(mc, scene)
-            //? if > 1.8.9
+            //? if > 1.8.9 {
             syncWave(scene, mc)
+            //?} else {
+            /^scene.framePartial = drivenPartial() ?: tickDelta^/
+            //?}
             mc.gameRenderer.setRenderBlockOutline(false)
             scene.frameTime = elapsed()
             scene.frameLook = poseRig(scene, scene.frameTime)
@@ -2113,13 +2131,13 @@ object LobbyScene {
 
     //? if < 26.1 && > 1.8.9 {
     /*private fun syncWave(scene: Live, mc: Minecraft) {
-        if (!scene.started) return
         //? if >= 1.21.4 {
         val partialTicks = mc.deltaTracker.getGameTimeDeltaPartialTick(false)
         //?} else {
         /^val partialTicks = mc.timer.getGameTimeDeltaPartialTick(false)
         ^///?}
-        LobbyCompat.setGameTime(scene.level, (waveTicks() - partialTicks).roundToLong())
+        scene.framePartial = drivenPartial() ?: partialTicks
+        if (scene.started) LobbyCompat.setGameTime(scene.level, (waveTicks() - partialTicks).roundToLong())
     }
     *///?}
 
@@ -2227,8 +2245,22 @@ object LobbyScene {
 
     private val projector = Projector()
 
-    private fun sightAvatar(avatar: LobbyAvatar, right: Vec3, eye: Vec3, yaw: Float) {
-        val feet = avatar.position()
+    private fun LobbyAvatar.renderFeet(partial: Float): Vec3 {
+        //? if > 1.8.9 {
+        val oldX = xOld
+        val oldY = yOld
+        val oldZ = zOld
+        //?} else {
+        /*val oldX = lastX
+        val oldY = lastY
+        val oldZ = lastZ
+        *///?}
+        if (oldX == x && oldY == y && oldZ == z) return position()
+        val t = partial.toDouble()
+        return Vec3(Mth.lerp(t, oldX, x), Mth.lerp(t, oldY, y), Mth.lerp(t, oldZ, z))
+    }
+
+    private fun sightAvatar(avatar: LobbyAvatar, feet: Vec3, right: Vec3, eye: Vec3, yaw: Float) {
         val middle = avatar.bbHeight / 2.0
         projector.project(feet.x, feet.y, feet.z)
         val feetX = projector.x
@@ -2260,11 +2292,11 @@ object LobbyScene {
             if ((avatar.arrival != LobbyAvatar.Arrival.LANDED && !LobbyGrab.homeward(avatar)) || avatar.dismissed || !ahead(eye, look, avatar)) continue
             val sight = (if (driven == null) scene.sight[avatar] else null) ?: survey(scene, eye, avatar)
             if (!sight.clear) continue
-            val feet = avatar.position()
+            val feet = avatar.renderFeet(scene.framePartial)
             projector.project(feet.x, feet.y + (avatar.bbHeight + HEAD_LABEL_OFFSET), feet.z)
             val screenX = projector.x.toFloat()
             val screenY = projector.y.toFloat()
-            if (avatar.isLocal && driven == null) sightAvatar(avatar, right, eye, scene.rig.yRot)
+            if (avatar.isLocal && driven == null) sightAvatar(avatar, feet, right, eye, scene.rig.yRot)
             val label = Label(avatar.displayName, screenX, screenY, avatar.isLocal, sight.invite, avatar.whereabouts)
             (next ?: ArrayList<Label>(scene.avatars.size).also { next = it }) += label
         }
@@ -2535,7 +2567,7 @@ object LobbyScene {
     private fun idle(avatar: LobbyAvatar, speaker: LobbyAvatar?, time: Double, elapsed: Double) {
         if (avatar.arrival != LobbyAvatar.Arrival.LANDED) return
         val gaze = avatar.gaze
-        if (LobbyGrab.steer(avatar)) {
+        if (LobbyGrab.steer(avatar, elapsed)) {
             gaze.drive(avatar, elapsed)
             return
         }
