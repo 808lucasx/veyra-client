@@ -82,7 +82,7 @@ object DiscordPresence {
     }
 
     private fun openPipe(index: Int): Connection {
-        val pipe = RandomAccessFile("\\\\?\\pipe\\discord-ipc-$index", "rw")
+        val pipe = RandomAccessFile("\\\\.\\pipe\\discord-ipc-$index", "rw")
         val input = object : InputStream() {
             override fun read(): Int = pipe.read()
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int = pipe.read(buffer, offset, length)
