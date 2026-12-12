@@ -468,6 +468,8 @@
     //? if = 1.8.9
     //"compat.argentum.MixinCeleritasShaderLoaderLobby",
     //? if = 1.8.9
+    //"compat.argentum.MixinFastBlockRendererShortPlants",
+    //? if = 1.8.9
     //"compat.blur.MixinBlurRenderer",
     //? if = 1.8.9
     //"compat.fullbright.MixinLegacyLight",

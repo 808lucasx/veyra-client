@@ -2,14 +2,12 @@ package gg.veyra.mixin.client;
 
 //? if > 1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import gg.veyra.client.VeyraShortPlantsConfig;
+import gg.veyra.client.features.ShortPlants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -21,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class MixinShortPlants {
     @ModifyReturnValue(method = "getRenderShape", at = @At("RETURN"))
     private RenderShape veyra$shortPlantsRender(RenderShape original) {
-        return veyra$isHiddenHalf() ? RenderShape.INVISIBLE : original;
+        return ShortPlants.hides((BlockState) (Object) this) ? RenderShape.INVISIBLE : original;
     }
 
     @ModifyReturnValue(
@@ -29,13 +27,7 @@ public abstract class MixinShortPlants {
         at = @At("RETURN")
     )
     private VoxelShape veyra$shortPlantsOutline(VoxelShape original, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return veyra$isHiddenHalf() ? Shapes.empty() : original;
-    }
-
-    private boolean veyra$isHiddenHalf() {
-        if (!VeyraShortPlantsConfig.getEnabled()) return false;
-        BlockState state = (BlockState) (Object) this;
-        return state.getBlock() instanceof DoublePlantBlock && state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.UPPER;
+        return ShortPlants.hides((BlockState) (Object) this) ? Shapes.empty() : original;
     }
 }
 //?}
