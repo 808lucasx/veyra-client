@@ -61,7 +61,16 @@ object LobbyPipelines {
         return false
     }
 
-    private fun pick(lobby: RenderPipeline, original: RenderPipeline): RenderPipeline = if (usable(lobby)) lobby else original
+    /**
+     * Sodium builds its own copy of every lobby pipeline from Veyra's hooks. With Sodium's or Iris's hooks off (an untested
+     * version) that copy fails to compile and Sodium throws while drawing, so the lobby keeps vanilla pipelines then.
+     */
+    private fun sodiumHooksOff(): Boolean =
+        gg.veyra.compat.Mods.loaded("sodium") &&
+            !(gg.veyra.mixin.VeyraMixinPlugin.compatEnabled("sodium") && gg.veyra.mixin.VeyraMixinPlugin.compatEnabled("iris"))
+
+    private fun pick(lobby: RenderPipeline, original: RenderPipeline): RenderPipeline =
+        if (!sodiumHooksOff() && usable(lobby)) lobby else original
 
     fun compiled(): Boolean = terrain.all(::usable)
 
