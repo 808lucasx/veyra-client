@@ -7,6 +7,8 @@ import gg.veyra.VeyraConstants
 import gg.veyra.client.cosmetics.CosmeticRevision
 import gg.veyra.client.cosmetics.RetiredTextures
 import gg.veyra.client.cosmetics.colors.CosmeticPalettes
+import gg.veyra.client.cosmetics.assets.MeshBundle
+import gg.veyra.client.cosmetics.assets.MeshBundles
 import gg.veyra.client.cosmetics.assets.detectVerticalTextureFrameCount
 import gg.veyra.client.utils.PlusRendererNatives
 import org.slf4j.Logger
@@ -90,10 +92,12 @@ object PetAssets {
         if (!PlusRendererNatives.available) return null
         var skin: ColourSkin? = null
         var files: List<Pair<String, Path>> = emptyList()
+        val model: MeshBundle?
         val bytes = try {
             files = bundleFiles(dir)
             skin = colourSkin(files, variants)
-            zip(files, skin?.dropped.orEmpty())
+            model = MeshBundles.find(dir)
+            zip(files, skin?.dropped.orEmpty(), model)
         } catch (ex: Exception) {
             LOGGER.error("Could not read pet cosmetic {} from {}", id, dir, ex)
             return null
@@ -135,7 +139,8 @@ object PetAssets {
             val width = info[CosmeticAsset.TEXTURE_WIDTH]
             val height = info[CosmeticAsset.TEXTURE_HEIGHT]
             val rgba = ByteArray(bytesNeeded)
-            val frames = stripFrames(dir, width, height)
+            val frames = model?.mesh?.let { detectVerticalTextureFrameCount(it.textureWidth, it.textureHeight, width, height).coerceAtLeast(1) }
+                ?: stripFrames(dir, width, height)
             val palette = meta.get("palette")?.takeIf { it.isJsonObject }?.asJsonObject
             val colorways = palette?.strings("colorways").orEmpty()
             val slots = palette?.get("slots")?.takeIf { it.isJsonArray }?.asJsonArray
@@ -164,6 +169,7 @@ object PetAssets {
                 colorway = colorways.indexOf(CosmeticPalettes.designedColorway(id, dir, variantKey)),
                 paintable = indexed && slots.isNotEmpty(),
                 glowPixels = glowLayer(files, width, height, skin),
+                mesh = model?.mesh,
             )
             kept = true
             return asset
@@ -275,12 +281,14 @@ object PetAssets {
     private fun pngStem(name: String): String =
         name.substringAfterLast('/').lowercase().removeSuffix(PNG_SUFFIX)
 
-    private fun zip(files: List<Pair<String, Path>>, dropped: Set<String>): ByteArray {
+    private fun zip(files: List<Pair<String, Path>>, dropped: Set<String>, model: MeshBundle?): ByteArray {
         val bare = files.none { (name, _) -> name == MANIFEST || name == LEGACY_PET }
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
+            model?.writeTo(zip)
             for ((name, file) in files) {
-                if (name in dropped) continue
+                if (name in dropped || model?.replaces(name) == true) continue
+
                 zip.putNextEntry(ZipEntry(name))
                 Files.copy(file, zip)
                 zip.closeEntry()

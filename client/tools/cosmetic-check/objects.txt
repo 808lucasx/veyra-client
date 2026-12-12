@@ -1,0 +1,54 @@
+# The original OBJ bundles from MakeBundles.java that aren't plain hats and wings: limbs, controllers, sheets, glow, pets and emotes.
+cmd time set day
+cmd weather clear
+look 0 10
+load obj_boots boots
+load obj_shoulder shoulder
+load obj_states hat
+wait 60
+view 2
+wait 10
+shot a_front
+view 1
+hold sneak
+wait 20
+shot a_sneak
+release sneak
+hold forward
+hold sprint
+wait 20
+shot a_sprint1
+wait 4
+shot a_sprint2
+release forward
+release sprint
+clear
+load obj_pet pet
+load obj_emote
+wait 60
+emote obj_emote
+wait 20
+shot b_back
+view 2
+wait 10
+shot b_front
+clear
+load geo_pet pet
+load geo_emote
+wait 60
+emote geo_emote
+wait 20
+shot b_cubes
+clear
+wait 10
+
+cmd time set 18000
+load obj_sheet hat
+load obj_pet pet
+wait 40
+shot c_night1
+wait 2
+shot c_night2
+wait 2
+shot c_night3
+quit

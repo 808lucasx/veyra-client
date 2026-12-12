@@ -36,6 +36,7 @@ class CachedCape(
     val isTranslucent: Boolean = false,
     glow: BufferedImage? = null,
     private val name: String = id.toString(),
+    private val timeline: CapeTimeline? = null,
 ) {
     private val glowLayer: CachedCape? = glow?.let { CachedCape(id, it, 1, name = "${id}_glow") }
 
@@ -120,7 +121,8 @@ class CachedCape(
             val frame = if (VeyraCosmeticsConfig.cosmeticMotion == CosmeticMotion.OFF) {
                 0
             } else {
-                capeFrameIndex(System.nanoTime() / 1_000_000L, frames, millisPerFrame)
+                val millis = System.nanoTime() / 1_000_000L
+                timeline?.frameAt(millis) ?: capeFrameIndex(millis, frames, millisPerFrame)
             }
             drawFrame(frame)
         }

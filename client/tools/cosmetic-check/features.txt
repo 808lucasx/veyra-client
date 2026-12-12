@@ -1,0 +1,48 @@
+# The original bundles from MakeBundles.java: OBJ models, .png.mcmeta capes and animation states.
+cmd time set day
+cmd weather clear
+look 0 10
+load obj_broken hat
+load obj_hat hat
+load obj_wings wings
+load obj_glove right_hand
+wait 60
+view 1
+wait 10
+shot a_back
+view 2
+wait 10
+shot a_front
+look 60 10
+wait 20
+shot a_turned
+hold sneak
+wait 20
+shot a_sneak
+release sneak
+look 0 10
+view 1
+hold forward
+hold sprint
+wait 20
+shot a_sprint
+release forward
+release sprint
+clear
+load meta_cape cape
+load state_hat hat
+wait 20
+shot b_idle1
+shot b_idle2
+shot b_idle3
+hold sneak
+wait 20
+shot b_sneak
+release sneak
+look 180 10
+wait 10
+hold forward
+hold sprint
+wait 20
+shot b_sprint
+quit

@@ -12,6 +12,7 @@ import gg.veyra.client.CosmeticPhysics
 import gg.veyra.client.VeyraCosmeticsConfig
 import gg.veyra.client.bedrock.BedrockConstants
 import gg.veyra.client.cosmetics.assets.CosmeticBundles
+import gg.veyra.client.cosmetics.assets.CosmeticMesh
 import gg.veyra.client.cosmetics.moments.Moment
 import gg.veyra.client.cosmetics.signals.PlayerSignalRecord
 import gg.veyra.client.cosmetics.signals.PlayerSignals
@@ -55,12 +56,15 @@ class CosmeticScene private constructor(
     private val imageWidth: Int,
     private val imageHeight: Int,
     private val scale: Float,
+    private val mesh: CosmeticMesh? = null,
 ) {
-    constructor(geometry: String, slot: BodySlot, anchor: String?, imageWidth: Int, imageHeight: Int, scale: Float) :
-        this(geometry, null, null, slot, anchor, imageWidth, imageHeight, scale)
+    /** [mesh] is the OBJ model to draw in place of [geometry], if the bundle has one. */
+    internal constructor(geometry: String, slot: BodySlot, anchor: String?, imageWidth: Int, imageHeight: Int, scale: Float, mesh: CosmeticMesh? = null) :
+        this(geometry, null, null, slot, anchor, imageWidth, imageHeight, scale, mesh)
 
     internal constructor(parsed: CosmeticBundles.Parsed, slot: BodySlot, scale: Float) :
-        this(null, parsed.asset, parsed.meta, slot, null, 0, 0, scale)
+        this(null, parsed.asset, parsed.meta, slot, null, 0, 0, scale, parsed.mesh)
+
 
     private val renderer = Renderer()
     private val cleanable = CLEANER.register(this, closer(renderer, asset))
@@ -157,6 +161,7 @@ class CosmeticScene private constructor(
     private var soundCleanable: Cleaner.Cleanable? = null
 
     private var animationJson: String? = null
+    private var readsMotion = false
     private var definition: CosmeticScene? = null
     private val slotScenes = HashMap<String, CosmeticScene>()
     private var rest: Renderer? = null
@@ -182,7 +187,7 @@ class CosmeticScene private constructor(
         try {
             load(renderer)
             partIds = IntArray(PARTS.size) { renderer.partId(PARTS[it]) }
-            queryIds = IntArray(QUERIES.size) { renderer.queryId(QUERIES[it]) }
+            queryIds = (if (asset == null) QUERIES + MOTION_QUERIES else QUERIES).let { names -> IntArray(names.size) { renderer.queryId(names[it]) } }
             queryCount = (queryIds.maxOrNull() ?: -1) + 1
             colorways = namesOf(meta, "palette", "colorways")
             hasEffects = asset != null && renderer.hasEffects()
@@ -208,7 +213,7 @@ class CosmeticScene private constructor(
                 renderer.skinBones(),
                 renderer.skinRuns(),
                 renderer.skinBoneCount(),
-            )
+            ).let { mesh?.skin(it) ?: it }
             if (slot == BodySlot.Boots) fitOverPants(skin)
             val output = IntArray(Renderer.LAYOUT_INTS)
             renderer.outputLayout(sections, output)
@@ -248,12 +253,14 @@ class CosmeticScene private constructor(
         renderer.loadAnimation(SLOT, json)
         renderer.play(SLOT, CosmeticClock.seconds())
         animationJson = json
+        readsMotion = MOTION_QUERIES.any { it in json }
         hasAnimation = true
         animationSeconds = seconds
     }
 
     /** The cosmetic's vertices off the player, [seconds] into its animation, in a render layer's space. */
     fun restPositions(seconds: Float): FloatArray {
+        if (mesh != null) return mesh.restPositions
         val rest = rest ?: restRenderer()
         rest.clearGameParts()
         rest.pose(seconds)
@@ -270,7 +277,7 @@ class CosmeticScene private constructor(
         synchronized(slotScenes) {
             slotScenes[body]?.let { return it }
             val scene = try {
-                CosmeticScene(source, slot, anchorName.ifEmpty { null }, imageWidth, imageHeight, scale)
+                CosmeticScene(source, null, null, slot, anchorName.ifEmpty { null }, imageWidth, imageHeight, scale, mesh)
             } catch (ex: RuntimeException) {
                 LOGGER.warn("Could not attach a cosmetic to the {} slot", body, ex)
                 return this
@@ -305,6 +312,7 @@ class CosmeticScene private constructor(
         val base = nextRow() * inputStride
         feedParts(model, backOffset, base)
         feedQueries(context, base + PART_COUNT * 12)
+        if (readsMotion) feedMotion(model, context, base + PART_COUNT * 12)
         context.signals.copyInto(input, base + signalsOffset)
         input[base + eventsOffset] = events.toFloat()
         input[base + detailOffset] = Renderer.DETAIL_FULL.toFloat()
@@ -1054,6 +1062,19 @@ class CosmeticScene private constructor(
         for (i in 0 until PlayerSignals.QUERY_COUNT) query(base, FIRST_SIGNAL + i, signals.query(i))
     }
 
+    /** The Bedrock walk and look queries, fed only to animations that name one. */
+    private fun feedMotion(model: PlayerModel, context: PlayerRenderContext, base: Int) {
+        query(base, FIRST_MOTION, context.walkAnimationDistance)
+        query(base, FIRST_MOTION + 1, context.walkAnimationSpeed)
+        //? if > 1.8.9 {
+        query(base, FIRST_MOTION + 2, Math.toDegrees(model.head.xRot.toDouble()).toFloat())
+        query(base, FIRST_MOTION + 3, Math.toDegrees(model.head.yRot.toDouble()).toFloat())
+        //?} else {
+        /*query(base, FIRST_MOTION + 2, Math.toDegrees(model.head.rotationX.toDouble()).toFloat())
+        query(base, FIRST_MOTION + 3, Math.toDegrees(model.head.rotationY.toDouble()).toFloat())
+        *///?}
+    }
+
     private fun query(base: Int, query: Int, value: Float) {
         input[base + queryIds[query]] = value
     }
@@ -1238,6 +1259,8 @@ class CosmeticScene private constructor(
         const val LIFE_TIME = 0
         const val DELTA_TIME = 1
         const val FIRST_SIGNAL = 2
+        val MOTION_QUERIES = arrayOf("modified_distance_moved", "modified_move_speed", "target_x_rotation", "target_y_rotation")
+        val FIRST_MOTION = QUERIES.size
 
         init {
             // antivirus heuristics distrust native libraries loaded from the temp dir

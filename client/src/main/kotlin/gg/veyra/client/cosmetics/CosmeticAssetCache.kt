@@ -795,20 +795,23 @@ object CosmeticAssetCache {
             LOGGER.warn("Failed to decode cape image for cosmetic {} from {}", id, png)
             return false
         }
+        val sheetFile = files.firstOrNull { it.extension.equals(CAPE_SHEET_EXTENSION, ignoreCase = true) }
+        val timeline = if (sheetFile == null) capeTimeline(files, png, image, id) else null
+        val frameWidth = timeline?.frameWidth ?: image.width
+        val frameHeight = timeline?.frameHeight ?: image.height
         // a sheet's frames are always this size, so this also budgets animated capes
-        if (!capeFrameWithinBudget(image.width, image.height)) {
-            LOGGER.warn("Ignoring cape for cosmetic {}: a {}x{} cape is too big", id, image.width, image.height)
+        if (!capeFrameWithinBudget(frameWidth, frameHeight)) {
+            LOGGER.warn("Ignoring cape for cosmetic {}: a {}x{} cape is too big", id, frameWidth, frameHeight)
             return false
         }
 
-        val sheetFile = files.firstOrNull { it.extension.equals(CAPE_SHEET_EXTENSION, ignoreCase = true) }
         val sheet = sheetFile?.let { file ->
             runCatching { ImageIO.read(file) }.getOrNull().also {
                 if (it == null) LOGGER.warn("Ignoring cape sheet {} for cosmetic {}: it could not be decoded", file, id)
             }
         }
         val frames = if (sheet == null) {
-            1
+            timeline?.frames ?: 1
         } else {
             val detected =
                 detectVerticalTextureFrameCount(image.width, image.height, sheet.width, sheet.height)
@@ -829,7 +832,7 @@ object CosmeticAssetCache {
         }
 
         val source = sheet?.takeIf { frames > 1 } ?: image
-        val glow = capeGlow(files, png, image.width, image.height, id)
+        val glow = capeGlow(files, png, frameWidth, frameHeight, id)
         val translucent = hasPartialAlpha(source)
         installOnMain(stamp, ticket) {
             //? if >= 1.21.1 || = 1.8.9 {
@@ -844,10 +847,19 @@ object CosmeticAssetCache {
                     if (frames > 1 && sheetFile != null) capeMillisPerFrameFromName(sheetFile.name) else DEFAULT_MILLIS_PER_FRAME,
                     translucent,
                     glow,
+                    timeline = timeline,
                 ),
             )?.release()
         }
         return true
+    }
+
+    /** How to play [cape] when it is a sheet with a resource pack style `.png.mcmeta` beside it. */
+    private fun capeTimeline(files: List<File>, cape: File, image: BufferedImage, id: Int): CapeTimeline? {
+        val file = CapeTimeline.fileFor(cape, files) ?: return null
+        return runCatching { CapeTimeline.read(file, image.width, image.height) }
+            .onFailure { LOGGER.warn("Ignoring cape animation {} for cosmetic {}: {}", file, id, it.message ?: it.javaClass.simpleName) }
+            .getOrNull()
     }
 
     /** The glow named after [cape], else one not named after any other texture in the bundle. */

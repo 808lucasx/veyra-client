@@ -525,7 +525,8 @@ val modOutputGroup = sourceSets.main.get().output
 loomExt.runs.configureEach {
     ideConfigGenerated(true)
     // Shares the run directory between modern versions; 1.8.9 rewrites options.txt in a format they can't read
-    runDir(if (isOrnithe) "../../run/ornithe" else "../../run")
+    runDir(optionalProperty("veyra.runDir") ?: if (isOrnithe) "../../run/ornithe" else "../../run")
+    optionalProperty("veyra.cosmeticCheck")?.let { vmArg("-Dveyra.cosmeticCheck=$it") }
     vmArg("-Dveyra.badge.debug=true")
     vmArg("-Dfabric.classPathGroups=$modOutputGroup")
 }

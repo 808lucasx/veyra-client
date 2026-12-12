@@ -1,0 +1,57 @@
+# One existing catalogue bundle of each kind, for spotting regressions. Supply the bundles yourself; see docs/COSMETICS.md.
+cmd time set day
+cmd weather clear
+look 0 10
+load cape_plain cape
+load hat_plain hat
+load boots_plain boots
+load glove_plain right_hand
+load shoulder_plain shoulder
+load aura_plain aura
+load pet_plain pet
+wait 60
+view 1
+wait 20
+shot a_back
+view 2
+wait 10
+shot a_front
+hold sneak
+wait 20
+shot a_sneak
+release sneak
+clear
+load cape_anim cape
+load hat_anim hat
+load aura_anim aura
+view 1
+wait 40
+shot b_back1
+wait 7
+shot b_back2
+view 2
+shot b_front
+clear
+load wings_anim wings
+view 1
+wait 40
+shot c_back
+hold forward
+hold sprint
+wait 15
+shot c_sprint
+release forward
+release sprint
+clear
+load wings_plain wings
+wait 40
+shot d_wings
+clear
+load backpack_plain backpack
+wait 40
+shot e_backpack
+clear
+load backpack_anim tail
+wait 40
+shot f_tail
+quit

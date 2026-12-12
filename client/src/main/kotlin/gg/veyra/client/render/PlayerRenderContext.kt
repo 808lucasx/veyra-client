@@ -27,6 +27,7 @@ data class PlayerRenderContext(
     val swimAmount: Float,
     val isInvisible: Boolean,
     val signals: PlayerSignalRecord = PlayerSignals.NEUTRAL,
+    val walkAnimationDistance: Float = 0f,
 ) {
     companion object {
         //? if >= 1.21.4 {
@@ -34,6 +35,7 @@ data class PlayerRenderContext(
             PlayerSignals.of(state),
             ageInTicks = state.ageInTicks,
             walkAnimationSpeed = state.walkAnimationSpeed,
+            walkAnimationDistance = state.walkAnimationPos,
             swimAmount = state.swimAmount,
             isInvisible = state.isInvisible,
         )
@@ -47,6 +49,7 @@ data class PlayerRenderContext(
             if (PlayerPreviewRenderer.isPreviewEntity(player)) PreviewTryOn.previewSignals() else PreviewTryOn.lobbySignals(player) ?: PlayerSignals.sample(player),
             ageInTicks = ageInTicks,
             walkAnimationSpeed = limbSwingAmount,
+            walkAnimationDistance = player.walkAnimation.position(partialTicks),
             swimAmount = player.getSwimAmount(partialTicks),
             isInvisible = player.isInvisible,
         )
@@ -54,13 +57,14 @@ data class PlayerRenderContext(
         /*@JvmStatic
         fun from(
             player: ClientPlayerEntity,
-            @Suppress("UNUSED_PARAMETER") partialTicks: Float,
+            partialTicks: Float,
             limbSwingAmount: Float,
             ageInTicks: Float,
         ): PlayerRenderContext = from(
             PreviewTryOn.lobbySignals(player) ?: PlayerSignals.sample(player),
             ageInTicks = ageInTicks,
             walkAnimationSpeed = limbSwingAmount,
+            walkAnimationDistance = player.walkAnimationProgress - player.walkAnimationSpeed * (1f - partialTicks),
             swimAmount = 0f,
             isInvisible = player.isInvisible,
         )
@@ -70,6 +74,7 @@ data class PlayerRenderContext(
             signals: PlayerSignalRecord,
             ageInTicks: Float,
             walkAnimationSpeed: Float,
+            walkAnimationDistance: Float,
             swimAmount: Float,
             isInvisible: Boolean,
         ): PlayerRenderContext = PlayerRenderContext(
@@ -81,6 +86,7 @@ data class PlayerRenderContext(
             swimAmount = swimAmount,
             isInvisible = isInvisible,
             signals = signals,
+            walkAnimationDistance = walkAnimationDistance,
         )
     }
 }

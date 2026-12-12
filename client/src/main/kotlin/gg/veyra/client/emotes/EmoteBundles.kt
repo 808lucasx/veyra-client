@@ -6,6 +6,9 @@ import net.minecraft.resources.Identifier
 import org.polyfrost.plusrenderer.CosmeticAsset
 import gg.veyra.VeyraConstants
 import gg.veyra.client.cosmetics.EmoteRevision
+import gg.veyra.client.cosmetics.assets.CosmeticMesh
+import gg.veyra.client.cosmetics.assets.MeshBundle
+import gg.veyra.client.cosmetics.assets.MeshBundles
 import gg.veyra.client.cosmetics.assets.RemoteTextures
 import gg.veyra.client.emotes.playback.EmoteScene
 import gg.veyra.client.utils.PlusRendererNatives
@@ -49,8 +52,10 @@ internal object EmoteBundles {
     private val HEX = Regex("[0-9a-fA-F]+")
 
     fun fromDirectory(cosmeticId: Int, hash: String?, dir: Path): Emote? {
+        val model: MeshBundle?
         val bytes = try {
-            zip(dir)
+            model = MeshBundles.find(dir)
+            zip(dir, model)
         } catch (ex: Exception) {
             LOGGER.error("Could not read emote {} from {}", cosmeticId, dir, ex)
             return null
@@ -58,7 +63,7 @@ internal object EmoteBundles {
         val scope = hash?.let { "$cosmeticId/${EmoteRevision(cosmeticId, it).tag}" } ?: "$cosmeticId"
         val id = Identifier.fromNamespaceAndPath(VeyraConstants.ID, "cosmetics/$scope/emote")
         val props = Identifier.fromNamespaceAndPath(VeyraConstants.ID, "cosmetics/$scope/emote_props")
-        return load(id, "#$cosmeticId", "emotes/$scope", bytes, identity(hash, bytes), manifest(dir), props, startDelays(dir))
+        return load(id, "#$cosmeticId", "emotes/$scope", bytes, identity(hash, bytes), manifest(dir), props, startDelays(dir), model?.mesh)
     }
 
     internal fun startDelays(dir: Path): Map<String, Float> {
@@ -131,6 +136,7 @@ internal object EmoteBundles {
         manifest: JsonObject?,
         propsTexture: Identifier?,
         delays: Map<String, Float>,
+        mesh: CosmeticMesh? = null,
     ): Emote? {
         if (!PlusRendererNatives.available) return null
         val cosmetic = try {
@@ -165,7 +171,7 @@ internal object EmoteBundles {
             val mainIndex = clips.indices.firstOrNull { it != named } ?: 0
             val main = clips.getOrNull(mainIndex)
             val fallback = if (named >= 0 && named != mainIndex) named else Emote.NO_FALLBACK
-            val scene = EmoteScene(cosmetic, meta, label, name)
+            val scene = EmoteScene(cosmetic, meta, label, name, mesh)
             val texture = if (scene.props != null && propsTexture != null) props(cosmetic, propsTexture, label) else null
             return Emote(
                 id,
@@ -265,7 +271,7 @@ internal object EmoteBundles {
     private fun stem(name: String): String =
         name.substringAfterLast('.').lowercase().filter { it.isLetterOrDigit() || it == '_' }.ifEmpty { KIND_EMOTE }
 
-    private fun zip(dir: Path): ByteArray {
+    private fun zip(dir: Path, model: MeshBundle?): ByteArray {
         val files = Files.walk(dir).use { paths ->
             paths.filter { it.isRegularFile() }
                 .map { dir.relativize(it).toString().replace('\\', '/') to it }
@@ -274,8 +280,11 @@ internal object EmoteBundles {
         }.sortedBy { it.first }
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
+            model?.writeTo(zip)
             for ((name, file) in files) {
+                if (model?.replaces(name) == true) continue
                 zip.putNextEntry(ZipEntry(name))
+
                 Files.copy(file, zip)
                 zip.closeEntry()
             }

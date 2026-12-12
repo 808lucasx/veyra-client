@@ -32,7 +32,8 @@ object DevBundles {
     private const val GLOW_PNG = "_glow.png"
     private const val MANIFEST = "manifest.json"
     private const val MAX_MANIFEST_BYTES = 256 * 1024
-    private const val GEOMETRY = ".geo.json"
+    private val GEOMETRIES = listOf(".geo.json", ".obj")
+
     private const val SKIPPED_PREFIX = "._"
     private const val ID_BASE = 2_000_000_000
     private const val ID_MASK = 0x3FFFFFF
@@ -183,7 +184,7 @@ object DevBundles {
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: return false
-                if (entry.name.lowercase().endsWith(GEOMETRY)) return true
+                if (GEOMETRIES.any(entry.name.lowercase()::endsWith)) return true
             }
         }
     }

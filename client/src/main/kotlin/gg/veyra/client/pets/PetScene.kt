@@ -7,7 +7,9 @@ import org.polyfrost.plusrenderer.Renderer
 import gg.veyra.VeyraConstants
 import gg.veyra.client.CosmeticMotion
 import gg.veyra.client.VeyraCosmeticsConfig
+import gg.veyra.client.cosmetics.render.CosmeticSkin
 import gg.veyra.client.cosmetics.render.CosmeticWearers
+
 import gg.veyra.client.cosmetics.render.EffectSource
 import gg.veyra.client.cosmetics.render.HostEffects
 import gg.veyra.client.cosmetics.render.PreviewEffects
@@ -99,12 +101,21 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
             roleAt = if (shared) layout[Renderer.INPUT_ROLE_AT] else -1
             stride = layout[Renderer.INPUT_STRIDE]
             isEmpty = renderer.buildSkin() == 0
-            positions = renderer.skinPositions()
-            normals = renderer.skinNormals()
-            uvs = renderer.skinUvs()
-            glow = renderer.skinGlow()
-            bones = renderer.skinBones()
-            runs = renderer.skinRuns()
+            val skin = CosmeticSkin(
+                renderer.skinPositions(),
+                renderer.skinNormals(),
+                renderer.skinUvs(),
+                renderer.skinGlow(),
+                renderer.skinBones(),
+                renderer.skinRuns(),
+                renderer.skinBoneCount(),
+            ).let { asset.mesh?.skin(it) ?: it }
+            positions = skin.positions
+            normals = skin.normals
+            uvs = skin.uvs
+            glow = skin.glow
+            bones = skin.bones
+            runs = skin.runs
             val output = IntArray(Renderer.LAYOUT_INTS)
             renderer.outputLayout(sections, output)
             boneCount = output[Renderer.LAYOUT_BONES]

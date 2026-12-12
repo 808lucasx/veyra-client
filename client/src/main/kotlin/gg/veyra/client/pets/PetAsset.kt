@@ -5,7 +5,9 @@ import net.minecraft.resources.Identifier
 import org.polyfrost.plusrenderer.CosmeticAsset
 import gg.veyra.VeyraConstants
 import gg.veyra.client.cosmetics.CosmeticRevision
+import gg.veyra.client.cosmetics.assets.CosmeticMesh
 import gg.veyra.client.cosmetics.render.CustomColors
+
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
@@ -52,6 +54,8 @@ class PetAsset internal constructor(
     internal val colorway: Int,
     private val paintable: Boolean,
     private var glowPixels: ByteArray? = null,
+    /** The OBJ model drawn in place of the bundle's geometry. */
+    internal val mesh: CosmeticMesh? = null,
 ) {
     var texture: Identifier? = null
         private set

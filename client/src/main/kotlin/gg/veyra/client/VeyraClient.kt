@@ -26,6 +26,7 @@ import gg.veyra.client.cosmetics.CosmeticCatalog
 import gg.veyra.client.cosmetics.CosmeticLoadProgress
 import gg.veyra.client.cosmetics.CosmeticService
 import gg.veyra.client.cosmetics.CosmeticSync
+import gg.veyra.client.cosmetics.DevCosmeticCheck
 import gg.veyra.client.cosmetics.moments.Moments
 import gg.veyra.client.cosmetics.sets.DiscoveredBonuses
 import gg.veyra.client.featured.FeaturedServers
@@ -278,6 +279,7 @@ object VeyraClient {
 
         step("cosmetics prefetch") { refreshCosmetics() }
         step("commands") { VeyraCommands.register() }
+        if (VeyraConstants.IS_DEV_ENV) step("cosmetic check") { DevCosmeticCheck.register() }
         step("host world") { HostWorldManager.registerLanPublishHook() }
         //? if >= 1.21.11
         step("panorama") { CustomPanorama.initialize() }

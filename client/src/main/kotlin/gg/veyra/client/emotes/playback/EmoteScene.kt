@@ -7,6 +7,8 @@ import org.polyfrost.plusrenderer.Renderer
 import gg.veyra.VeyraConstants
 import gg.veyra.client.CosmeticMotion
 import gg.veyra.client.VeyraCosmeticsConfig
+import gg.veyra.client.cosmetics.assets.CosmeticMesh
+import gg.veyra.client.cosmetics.render.CosmeticSkin
 import gg.veyra.client.cosmetics.render.CosmeticWearers
 import gg.veyra.client.cosmetics.render.HostEffects
 import gg.veyra.client.cosmetics.signals.PlayerSignalRecord
@@ -16,7 +18,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.lang.ref.Cleaner
 
-internal class EmoteScene(asset: CosmeticAsset, meta: JsonObject?, private val label: String, name: String) {
+internal class EmoteScene(asset: CosmeticAsset, meta: JsonObject?, private val label: String, name: String, private val mesh: CosmeticMesh? = null) {
     private val renderer = Renderer()
     private val cleanable = CLEANER.register(this, renderer::close)
     private val sections = IntArray(Renderer.SECTION_INTS)
@@ -203,7 +205,16 @@ internal class EmoteScene(asset: CosmeticAsset, meta: JsonObject?, private val l
 
     private fun propSkin(boneCount: Int, runCount: Int): EmotePropSkin? {
         if (renderer.buildSkin() == 0) return null
-        val runs = renderer.skinRuns()
+        val skin = CosmeticSkin(
+            renderer.skinPositions(),
+            renderer.skinNormals(),
+            renderer.skinUvs(),
+            renderer.skinGlow(),
+            renderer.skinBones(),
+            renderer.skinRuns(),
+            renderer.skinBoneCount(),
+        ).let { mesh?.skin(it, PROPS_SLOT) ?: it }
+        val runs = skin.runs
         val picked = ArrayList<Int>()
         for (run in 0 until runs.size / RUN_INTS) {
             if (runs[run * RUN_INTS + RUN_TEXTURE] != PROPS_SLOT) continue
@@ -212,14 +223,15 @@ internal class EmoteScene(asset: CosmeticAsset, meta: JsonObject?, private val l
             picked += start
             picked += start + runs[run * RUN_INTS + RUN_COUNT] * QUAD_VERTICES
         }
-        if (picked.isEmpty() || renderer.skinBoneCount() != boneCount) return null
+        if (picked.isEmpty() || skin.boneCount != boneCount) return null
         return EmotePropSkin(
-            renderer.skinPositions(),
-            renderer.skinNormals(),
-            renderer.skinUvs(),
-            renderer.skinGlow(),
-            renderer.skinBones(),
-            picked.toIntArray(),
+            skin.positions,
+            skin.normals,
+            skin.uvs,
+            skin.glow,
+            skin.bones,
+            picked
+.toIntArray(),
             runCount,
             boneCount,
         )

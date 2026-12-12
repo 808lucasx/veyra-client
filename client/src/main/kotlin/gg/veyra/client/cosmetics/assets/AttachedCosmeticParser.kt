@@ -58,8 +58,16 @@ internal object AttachedCosmeticParser {
         }
         val geometryAsset = DiskAssetReader.findFirst(root) { path ->
             path.endsWith(".geo.json") && !path.endsWith("player.geo.json")
-        } ?: run {
-            logger.warn("Cosmetic {} bundle has no geometry (.geo.json)", cosmeticId)
+        }
+        val model = try {
+            if (geometryAsset == null) MeshBundles.find(root) else null
+        } catch (ex: RuntimeException) {
+            logger.error("Cosmetic {} has a broken OBJ model", cosmeticId, ex)
+            bundleFailure()
+            return null
+        }
+        if (geometryAsset == null && model == null) {
+            logger.warn("Cosmetic {} bundle has no geometry (.geo.json or .obj)", cosmeticId)
             bundleFailure()
             return null
         }
@@ -71,7 +79,7 @@ internal object AttachedCosmeticParser {
         val scene = try {
             // plusrenderer attaches unparented Blockbench exports to the slot's body part and reads sheets off the PNG's size
             val (width, height) = DiskAssetReader.pngSize(textureFile) ?: (0 to 0)
-            CosmeticScene(geometryAsset.readText(), slot, anchor?.serializedName, width, height, scale)
+            CosmeticScene(geometryAsset?.readText() ?: model!!.mesh.geometry, slot, anchor?.serializedName, width, height, scale, model?.mesh)
         } catch (ex: Exception) {
             logger.error("Failed to load attached cosmetic {}", cosmeticId, ex)
             bundleFailure()
@@ -84,12 +92,13 @@ internal object AttachedCosmeticParser {
 
         return try {
             if (scene.isEmpty) {
-                logger.warn("Cosmetic {} geometry {} has no cubes", cosmeticId, geometryAsset.relativePath)
+                logger.warn("Cosmetic {} geometry {} has no cubes", cosmeticId, geometryAsset?.relativePath)
+
                 scene.close()
                 bundleFailure()
                 return null
             }
-            findAnimation(root)?.let { animate(scene, it, cosmeticId) }
+            findAnimation(root, skipLayout = model != null)?.let { animate(scene, it, cosmeticId) }
 
             val texture = RemoteTextures.stagePng(Identifier.fromNamespaceAndPath(VeyraConstants.ID, "$prefix/texture"), textureFile)
             ParsedAttachedCosmetic(
@@ -213,8 +222,9 @@ internal object AttachedCosmeticParser {
         }
     }
 
-    private fun findAnimation(root: Path): DiskAssetReader.Asset? = DiskAssetReader.findFirst(root) { path ->
+    private fun findAnimation(root: Path, skipLayout: Boolean): DiskAssetReader.Asset? = DiskAssetReader.findFirst(root) { path ->
         path.endsWith(".json") &&
+            !(skipLayout && path == MeshBundles.LAYOUT) &&
             !path.endsWith(".geo.json") &&
             !path.endsWith(".emote.json") &&
             path != "pet.json" &&

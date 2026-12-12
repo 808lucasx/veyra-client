@@ -40,7 +40,7 @@ internal object CosmeticBundles {
     private const val SKIPPED_PREFIX = "._"
     private const val IDENTITY_HEX = 16
 
-    class Parsed(val asset: CosmeticAsset, val meta: JsonObject)
+    class Parsed(val asset: CosmeticAsset, val meta: JsonObject, val mesh: CosmeticMesh? = null)
 
     sealed interface Worn {
         class Loaded(val parsed: Parsed) : Worn
@@ -51,8 +51,10 @@ internal object CosmeticBundles {
     fun parseWorn(id: Int, hash: String?, dir: Path): Worn {
         if (!Files.isRegularFile(dir.resolve(MANIFEST))) return Worn.Legacy
         if (!PlusRendererNatives.available) return Worn.Rejected
+        val model: MeshBundle?
         val bytes = try {
-            zip(dir)
+            model = MeshBundles.find(dir)
+            zip(dir, model)
         } catch (ex: Exception) {
             LOGGER.error("Could not read cosmetic {} from {}", id, dir, ex)
             return Worn.Rejected
@@ -86,7 +88,7 @@ internal object CosmeticBundles {
                 return Worn.Rejected
             }
             kept = true
-            return Worn.Loaded(Parsed(asset, meta))
+            return Worn.Loaded(Parsed(asset, meta, model?.mesh))
         } catch (ex: RuntimeException) {
             LOGGER.error("Could not read cosmetic {}", id, ex)
             return Worn.Rejected
@@ -101,7 +103,7 @@ internal object CosmeticBundles {
         return node.get(path.last())?.takeIf { it.isJsonArray }?.asJsonArray
     }
 
-    private fun zip(dir: Path): ByteArray {
+    private fun zip(dir: Path, model: MeshBundle?): ByteArray {
         val files = Files.walk(dir).use { paths ->
             paths.filter { it.isRegularFile() }
                 .map { dir.relativize(it).toString().replace('\\', '/') to it }
@@ -110,8 +112,11 @@ internal object CosmeticBundles {
         }.sortedBy { it.first }
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
+            model?.writeTo(zip)
             for ((name, file) in files) {
+                if (model?.replaces(name) == true) continue
                 zip.putNextEntry(ZipEntry(name))
+
                 Files.copy(file, zip)
                 zip.closeEntry()
             }
