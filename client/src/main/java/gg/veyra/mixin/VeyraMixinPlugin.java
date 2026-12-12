@@ -37,11 +37,11 @@ public class VeyraMixinPlugin extends ConstraintsMixinPlugin {
         tested(CELERITAS, "2.5", "2.6");
         *///?}
 
-        gate("sodium.MixinDefaultChunkRendererLobby", SODIUM);
-        gate("sodium.MixinShaderChunkRendererLobby", SODIUM);
-        gate("sodium.MixinShaderChunkRendererPipelineLobby", SODIUM);
-        gate("sodium.MixinShaderLoaderLobby", SODIUM);
-        gate("sodium.MixinSodiumWorldRendererLobby", SODIUM);
+        gate("sodium.MixinDefaultChunkRendererLobby", SODIUM, IRIS);
+        gate("sodium.MixinShaderChunkRendererLobby", SODIUM, IRIS);
+        gate("sodium.MixinShaderChunkRendererPipelineLobby", SODIUM, IRIS);
+        gate("sodium.MixinShaderLoaderLobby", SODIUM, IRIS);
+        gate("sodium.MixinSodiumWorldRendererLobby", SODIUM, IRIS);
         gate("iris.MixinIrisDHCompat", IRIS);
         gate("iris.MixinIrisPipelineManager", IRIS);
         gate("iris.MixinIrisTransformPatcher", IRIS);
