@@ -6,6 +6,7 @@ use std::{
 
 use entities::sea_orm_active_enums::{BodySlot, CosmeticType};
 use image::{ImageError, ImageFormat, RgbaImage, load_from_memory_with_format};
+use obj_mesh::{Face, Model, Run, Skin, Texture, Viewport};
 use plusrenderer::{
 	Affine, Arms, BodySlot as RenderSlot, Camera, Scene, animation, bedrock, build::Buffers,
 	bundle, mesh::Mesh, molang::Interner,
@@ -100,6 +101,8 @@ pub(super) enum RenderError {
 	Geometry(#[from] bedrock::Error),
 	#[error("Invalid animation: {0}")]
 	Animation(#[from] animation::Error),
+	#[error("Invalid OBJ model: {0}")]
+	Model(String),
 	#[error("Bundle has no {0}")]
 	Missing(&'static str),
 	#[error("Unknown body slot {0}")]
@@ -184,6 +187,8 @@ async fn fetch_skin(client: &Client) -> Result<RgbaImage, RenderError> {
 struct Loaded {
 	scene: Scene,
 	textures: Vec<Option<RgbaImage>>,
+	/// What the cosmetic is drawn from when it isn't Bedrock geometry.
+	model: Option<Model>,
 	/// Seconds in one loop, when anything animates.
 	length: Option<f32>,
 }
@@ -200,16 +205,18 @@ fn draw(
 	let Loaded {
 		mut scene,
 		textures,
+		model,
 		length,
 	} = load(skin, arms, &cosmetic_type, slot.clone(), data)?;
 
 	// Hidden rather than unloaded, since cosmetics hang off its bones.
 	scene.set_visible(PLAYER, !skip_player);
 	scene.pose(seconds);
-	let camera = camera(&mut scene, &cosmetic_type, slot.as_ref(), skip_player);
+	let model = model.as_ref();
+	let camera = camera(&mut scene, model, &cosmetic_type, slot.as_ref(), skip_player)?;
 
 	let mut cover = Cursor::new(Vec::new());
-	frames(&mut scene, &camera, &textures, &[seconds])
+	frames(&mut scene, model, &camera, &textures, &[seconds])?
 		.remove(0)
 		.write_to(&mut cover, ImageFormat::Png)?;
 
@@ -219,7 +226,7 @@ fn draw(
 			let times: Vec<f32> = (0..count.max(2))
 				.map(|i| i as f32 / PREVIEW_FPS as f32)
 				.collect();
-			Some(encode_webp(frames(&mut scene, &camera, &textures, &times))?)
+			Some(encode_webp(frames(&mut scene, model, &camera, &textures, &times)?)?)
 		}
 		None => None,
 	};
@@ -237,11 +244,12 @@ fn load(
 	slot: Option<BodySlot>,
 	data: &[u8],
 ) -> Result<Loaded, RenderError> {
-	let files = if is_zip(data) {
+	let mut files = if is_zip(data) {
 		legacy_files(unzip(data)?)
 	} else {
 		vec![("cosmetic.png".to_owned(), data.to_vec())]
 	};
+	let obj = obj_mesh::take(&mut files).map_err(RenderError::Model)?;
 	let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
 	let parts = bundle::parts(&names);
 	let file = |index: Option<usize>, what| {
@@ -314,6 +322,7 @@ fn load(
 	Ok(Loaded {
 		scene,
 		textures,
+		model: obj,
 		length,
 	})
 }
@@ -438,10 +447,11 @@ fn focus(cosmetic_type: &CosmeticType) -> Option<Focus> {
 /// Level, looking at the player's middle, with the player turned and the posed scene framed.
 fn camera(
 	scene: &mut Scene,
+	model: Option<&Model>,
 	cosmetic_type: &CosmeticType,
 	slot: Option<&BodySlot>,
 	skip_player: bool,
-) -> Camera {
+) -> Result<Camera, RenderError> {
 	let cosmetic_type = match slot {
 		Some(BodySlot::Tail) => &CosmeticType::Backpack,
 		_ => cosmetic_type,
@@ -457,19 +467,57 @@ fn camera(
 	} else {
 		focus(cosmetic_type)
 	};
+	let cosmetic = match model {
+		Some(model) => posed(scene, model)?
+			.iter()
+			.filter(|face| face.slot as usize == COSMETIC)
+			.flat_map(|face| face.corners)
+			.map(|corner| point_bounds(world.point(corner)))
+			.reduce(union),
+		None => mesh_bounds(scene.build_mesh(&world)),
+	};
 	let (zoom, center) = focus
-		.and_then(|focus| frame(scene, &world, &focus))
+		.and_then(|focus| frame(cosmetic, &world, &focus))
 		.unwrap_or((ZOOM, [0.0; 2]));
 	let distance = (4.5 + 16.5 / (FOV_Y / 2.0).to_radians().tan() / zoom).clamp(10.0, 256.0);
 
-	Camera {
+	Ok(Camera {
 		view: Affine::translation([-center[0], -center[1], -distance]).mul(&world),
-	}
+	})
+}
+
+/// The posed scene, with the cosmetic drawn from its OBJ.
+fn posed(scene: &mut Scene, model: &Model) -> Result<Vec<Face>, RenderError> {
+	scene.skin_frame(&Affine::IDENTITY);
+	let skin = &scene.skin;
+	let runs: Vec<Run> = skin
+		.runs
+		.iter()
+		.map(|run| Run {
+			slot: run.texture,
+			start: run.start,
+			count: run.count,
+			cull: run.cull != 0,
+		})
+		.collect();
+	let skin = Skin {
+		positions: &skin.positions,
+		normals: &skin.normals,
+		uvs: &skin.uvs,
+		bones: &skin.bones,
+		runs: &runs,
+		transforms: &scene.skin_transforms,
+		offsets: &scene.skin_offsets,
+	};
+	obj_mesh::faces(&skin, &[(COSMETIC as u32, model)]).map_err(RenderError::Model)
 }
 
 /// skinview3d's zoom fitting `focus.fit`, and the point it centred.
-fn frame(scene: &mut Scene, world: &Affine, focus: &Focus) -> Option<(f32, [f32; 2])> {
-	let cosmetic = mesh_bounds(scene.build_mesh(world));
+fn frame(
+	cosmetic: Option<Bounds>,
+	world: &Affine,
+	focus: &Focus,
+) -> Option<(f32, [f32; 2])> {
 	let region = |regions: &[Region]| {
 		regions
 			.iter()
@@ -540,10 +588,11 @@ fn union(a: Bounds, b: Bounds) -> Bounds {
 /// One image per time.
 fn frames(
 	scene: &mut Scene,
+	model: Option<&Model>,
 	camera: &Camera,
 	textures: &[Option<RgbaImage>],
 	times: &[f32],
-) -> Vec<RgbaImage> {
+) -> Result<Vec<RgbaImage>, RenderError> {
 	let viewport = [WIDTH as f32, HEIGHT as f32];
 	// plusrenderer's FOV is fixed, so widen it to skinview3d's about the centre.
 	let scale = (RENDERER_FOV_Y / 2.0).to_radians().tan() / (FOV_Y / 2.0).to_radians().tan();
@@ -553,9 +602,40 @@ fn frames(
 		.iter()
 		.map(|&time| {
 			scene.pose(time);
-			rasterize(scene.build(camera, viewport), textures, framing)
+			match model {
+				Some(model) => Ok(paint(&posed(scene, model)?, camera, textures, scale)),
+				None => Ok(rasterize(scene.build(camera, viewport), textures, framing)),
+			}
 		})
 		.collect()
+}
+
+/// plusrenderer only builds cubes for `rasterize`, so faces from an OBJ take their own painter.
+fn paint(
+	faces: &[Face],
+	camera: &Camera,
+	textures: &[Option<RgbaImage>],
+	scale: f32,
+) -> RgbaImage {
+	let viewport = Viewport {
+		view: &camera.view.0,
+		width: WIDTH,
+		height: HEIGHT,
+		span: HEIGHT as f32 * scale,
+	};
+	let textures: Vec<Option<Texture>> = textures
+		.iter()
+		.map(|texture| {
+			texture.as_ref().map(|texture| Texture {
+				width: texture.width(),
+				height: texture.height(),
+				rgba: texture.as_raw(),
+				tint: [255; 4],
+			})
+		})
+		.collect();
+	let image = obj_mesh::draw(faces, &viewport, &textures);
+	RgbaImage::from_raw(WIDTH, HEIGHT, image).expect("the painter fills its viewport")
 }
 
 /// Draws the back-to-front runs with no depth test, as the core expects.
@@ -710,8 +790,8 @@ mod tests {
 		scene.load_player(PLAYER, Arms::Wide);
 		scene.load_cosmetic(COSMETIC, bedrock::parse_one(HAT).unwrap(), RenderSlot::Backpack, None, None);
 		scene.pose(0.0);
-		let tail = camera(&mut scene, &CosmeticType::Hat, Some(&BodySlot::Tail), false).view.0;
-		assert_eq!(tail, camera(&mut scene, &CosmeticType::Backpack, None, false).view.0);
+		let tail = view(&mut scene, &CosmeticType::Hat, Some(&BodySlot::Tail));
+		assert_eq!(tail, view(&mut scene, &CosmeticType::Backpack, None));
 	}
 
 	const WAVE: &str = r#"{"animations":{"wave":{"loop":true,"animation_length":1.0,
@@ -721,7 +801,106 @@ mod tests {
 		"bones":[{"name":"brim","pivot":[0,24,0],
 			"cubes":[{"origin":[-5,32,-5],"size":[10,1,10],"uv":[0,0]}]}]}]}"#;
 
+	fn view(scene: &mut Scene, kind: &CosmeticType, slot: Option<&BodySlot>) -> [f32; 12] {
+		camera(scene, None, kind, slot, false).unwrap().view.0
+	}
+
+	fn png(width: u32, height: u32, pixel: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
+		let mut out = Cursor::new(Vec::new());
+		RgbaImage::from_fn(width, height, |x, y| image::Rgba(pixel(x, y)))
+			.write_to(&mut out, ImageFormat::Png)
+			.unwrap();
+		out.into_inner()
+	}
+
+	/// A `size` block cube in OBJ form, one UV for all of it.
+	fn obj_cube(name: &str, [x, y, z]: [f32; 3], size: f32) -> String {
+		let mut out = format!("vt 0.5 0.5\no {name}\n");
+		for corner in 0..8 {
+			let at = |axis: i32, from: f32| from + size * (corner >> axis & 1) as f32;
+			out += &format!("v {} {} {}\n", at(0, x), at(1, y), at(2, z));
+		}
+		for [a, b, c, d] in
+			[[1, 3, 4, 2], [5, 6, 8, 7], [1, 2, 6, 5], [3, 7, 8, 4], [1, 5, 7, 3], [2, 4, 8, 6]]
+		{
+			out += &format!("f {a}/1 {b}/1 {c}/1 {d}/1\n");
+		}
+		out
+	}
+
+	#[test]
+	fn obj_models_get_the_cover_their_cubes_would() {
+		let blue = png(16, 16, |_, _| [0, 0, 255, 255]);
+		// 4 pixels, above the middle of the head
+		let obj = obj_cube("brim", [-0.125, 2.125, -0.125], 0.25);
+		let cube = HAT.replace("[-5,32,-5]", "[-2,34,-2]").replace("[10,1,10]", "[4,4,4]");
+		for (kind, slot) in [
+			(CosmeticType::Hat, BodySlot::Hat),
+			(CosmeticType::Backpack, BodySlot::Backpack),
+			(CosmeticType::Pet, BodySlot::Pet),
+		] {
+			for skip_player in [false, true] {
+				let cover = |name: &str, model: &str| {
+					let bundle = zip(&[(name, model.as_bytes()), ("hat.png", &blue)]);
+					let slot = Some(slot.clone());
+					draw(skin(), Arms::Wide, kind.clone(), slot, 0.0, skip_player, &bundle)
+						.map(|renders| decode(&renders.cover).unwrap())
+						.unwrap()
+				};
+				let (drawn, wanted) = (cover("hat.obj", &obj), cover("hat.geo.json", &cube));
+				let different = drawn
+					.pixels()
+					.zip(wanted.pixels())
+					.filter(|(a, b)| a.0.iter().zip(b.0).any(|(a, b)| a.abs_diff(b) > 2))
+					.count();
+				assert!(drawn.pixels().any(|p| p.0[2] > 100 && p.0[0] == 0), "{kind:?}");
+				assert!(different < 1200, "{kind:?} differs in {different} pixels");
+			}
+		}
+	}
+
+	#[test]
+	fn obj_models_animate_by_bone_and_by_texture_sheet() {
+		let obj = obj_cube("brim", [0.2, 2.1, -0.1], 0.2);
+		let spin = WAVE.replace("rightArm", "brim");
+		let sheet = png(16, 48, |_, y| if y < 16 { [0, 0, 255, 255] } else { [0, 255, 0, 255] });
+		let plain = png(16, 16, |_, _| [0, 0, 255, 255]);
+		let render = |layout: &str, texture: &[u8]| {
+			let bundle = zip(&[
+				("hat.obj", obj.as_bytes()),
+				("mesh.json", layout.as_bytes()),
+				("hat.animation.json", spin.as_bytes()),
+				("hat.png", texture),
+			]);
+			let slot = Some(BodySlot::Hat);
+			let preview = draw(skin(), Arms::Wide, CosmeticType::Hat, slot, 0.0, true, &bundle)
+				.unwrap()
+				.preview
+				.expect("the hat moves");
+			let frames: Vec<Vec<u8>> = Decoder::new(&preview)
+				.unwrap()
+				.into_iter()
+				.map(|frame| frame.data().to_vec())
+				.collect();
+			frames
+		};
+		let turning = render(r#"{"bones":{"brim":{"pivot":[0,32,0]}}}"#, &plain);
+		assert!(turning.len() > 5, "the bone turns");
+		let green = |frame: &[u8]| frame.as_chunks::<4>().0.iter().any(|p| p[1] > 100);
+		let cycling = render(r#"{"texture_size":[16,16]}"#, &sheet);
+		assert!(!green(&cycling[0]) && cycling.iter().any(|f| green(f)), "the sheet plays");
+	}
+
+	#[test]
+	fn a_broken_obj_is_named_in_the_error() {
+		let bundle = zip(&[("hat.obj", b"f 1 2 3"), ("hat.png", b"")]);
+		let slot = Some(BodySlot::Hat);
+		let result = draw(skin(), Arms::Wide, CosmeticType::Hat, slot, 0.0, false, &bundle);
+		assert!(matches!(result, Err(RenderError::Model(err)) if err.contains("hat.obj")));
+	}
+
 	fn skin() -> RgbaImage {
+
 		let mut skin = RgbaImage::new(64, 64);
 		skin.pixels_mut().for_each(|p| p.0 = [200, 100, 50, 255]);
 		skin
@@ -732,8 +911,9 @@ mod tests {
 		let mut scene = Scene::default();
 		scene.load_player(PLAYER, Arms::Wide);
 		scene.pose(0.0);
-		let camera = camera(&mut scene, &CosmeticType::Emote, None, false);
-		let canvas = frames(&mut scene, &camera, &[Some(skin())], &[0.0]).remove(0);
+		let camera = camera(&mut scene, None, &CosmeticType::Emote, None, false).unwrap();
+		let canvas =
+			frames(&mut scene, None, &camera, &[Some(skin())], &[0.0]).unwrap().remove(0);
 
 		let opaque = canvas.pixels().filter(|p| p.0[3] == 255).count();
 		let total = (WIDTH * HEIGHT) as usize;
@@ -756,12 +936,12 @@ mod tests {
 
 		// skinview3d's default: 4.5 + 16.5 / tan(25°) / 0.9 away, on the player's middle.
 		let [.., x, _, _, _, y, _, _, _, z] =
-			camera(&mut scene, &CosmeticType::Aura, None, false).view.0;
+			view(&mut scene, &CosmeticType::Aura, None);
 		assert!(x.abs() < 1e-4 && (y + 16.0).abs() < 1e-4, "{x}, {y}");
 		assert!((z + 43.816).abs() < 1e-2, "{z}");
 
 		let [.., x, _, _, _, y, _, _, _, z] =
-			camera(&mut scene, &CosmeticType::Hat, None, false).view.0;
+			view(&mut scene, &CosmeticType::Hat, None);
 		assert!(z > -43.0, "closer than the default, got {z}");
 		assert!(y < -21.0, "centred above the middle, got {y}");
 		assert!(x.abs() < 1.0, "the head stays central, got {x}");

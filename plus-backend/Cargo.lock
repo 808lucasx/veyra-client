@@ -2317,6 +2317,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "obj-mesh"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "objc2-core-foundation"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2565,6 +2572,7 @@ dependencies = [
  "jsonwebtoken",
  "migrations",
  "moka",
+ "obj-mesh",
  "pasetors",
  "plusrenderer",
  "rand 0.9.4",

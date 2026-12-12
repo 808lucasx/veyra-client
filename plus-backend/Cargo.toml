@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "database/*"]
+members = [".", "database/*", "obj-mesh"]
 
 [workspace.package]
 edition = "2024"
@@ -106,6 +106,7 @@ regex = "1.12.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 webp-animation = { version = "0.10", features = ["static"] }
 plusrenderer = { git = "https://github.com/Polyfrost/plusrenderer", tag = "v1.3.1" }
+obj-mesh = { path = "./obj-mesh" }
 
 [features]
 nameplate-engine = []

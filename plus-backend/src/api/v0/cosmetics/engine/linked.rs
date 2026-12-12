@@ -1,11 +1,15 @@
+use std::io::{Cursor, Read};
+
+use obj_mesh::Model;
 use plusrenderer::{
 	asset::{Analysis, Kind, LoadOptions, Loaded, Source, analyze, load},
 	container::{CAPABILITIES, ENGINE_CAPABILITIES},
 	issues::{Issue, Mode},
 };
+use zip::ZipArchive;
 
 use super::{BundleAnalysis, BundleKind, Checked, CosmeticEngine};
-use crate::api::v0::cosmetics::nameplate::{EngineIssue, engine_issue, skipped};
+use crate::api::v0::cosmetics::nameplate::{EngineIssue, IssueLevel, engine_issue, skipped};
 
 pub(crate) struct Core;
 
@@ -34,12 +38,39 @@ fn checked_in(mode: Mode, bundle: &[u8], identity: u64) -> Checked {
 		identity,
 		capabilities: &capabilities,
 	};
-	match load(Source::Zip(bundle), &options) {
-		Loaded::Asset { asset, issues } | Loaded::Draft { asset, issues } => Checked {
-			kind: bundle_kind(asset.kind),
-			issues: engine_issues(issues),
-			analysis: Some(bundle_analysis(analyze(&asset))),
-		},
+	let obj = match obj_bundle(bundle) {
+		Ok(obj) => obj,
+		Err(error) => {
+			return Checked {
+				issues: vec![EngineIssue {
+					code: "obj_invalid".to_string(),
+					level: IssueLevel::Error,
+					path: String::new(),
+					values: Default::default(),
+					names: [("error".to_string(), error)].into(),
+				}],
+				..Checked::default()
+			};
+		}
+	};
+	let source = match &obj {
+		Some((files, _)) => Source::Files(files),
+		None => Source::Zip(bundle),
+	};
+	match load(source, &options) {
+		Loaded::Asset { asset, issues } | Loaded::Draft { asset, issues } => {
+			let mut analysis = bundle_analysis(analyze(&asset));
+			if let Some((_, model)) = &obj {
+				// the engine only counted the faces standing in for the model
+				analysis.quads =
+					(analysis.quads + model.quads() as u32).saturating_sub(model.markers() as u32);
+			}
+			Checked {
+				kind: bundle_kind(asset.kind),
+				issues: engine_issues(issues),
+				analysis: Some(analysis),
+			}
+		}
 		Loaded::Invalid(issues) => Checked {
 			issues: engine_issues(issues),
 			..Checked::default()
@@ -50,6 +81,25 @@ fn checked_in(mode: Mode, bundle: &[u8], identity: u64) -> Checked {
 		},
 		Loaded::Legacy(_) => Checked::default(),
 	}
+}
+
+/// The bundle with its OBJ as geometry the engine can check, or `None` if it has no OBJ.
+fn obj_bundle(bundle: &[u8]) -> Result<Option<(Vec<(String, Vec<u8>)>, Model)>, String> {
+	let mut archive = ZipArchive::new(Cursor::new(bundle)).map_err(|err| err.to_string())?;
+	if !archive.file_names().any(|name| name.to_ascii_lowercase().ends_with(".obj")) {
+		return Ok(None);
+	}
+	let mut files = Vec::with_capacity(archive.len());
+	for index in 0..archive.len() {
+		let mut entry = archive.by_index(index).map_err(|err| err.to_string())?;
+		if entry.is_dir() {
+			continue;
+		}
+		let mut data = Vec::new();
+		entry.read_to_end(&mut data).map_err(|err| err.to_string())?;
+		files.push((entry.name().to_owned(), data));
+	}
+	Ok(obj_mesh::take(&mut files)?.map(|model| (files, model)))
 }
 
 fn bundle_kind(kind: Kind) -> Option<BundleKind> {
@@ -196,7 +246,37 @@ mod tests {
 	}
 
 	#[test]
+	fn obj_models_pass_wherever_geometry_does() {
+		let plate = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\no left_wing\nf 1 2 3 4\nf 1 2 3\nf 2 3 4";
+		let mut files = SAMPLE.to_vec();
+		for file in &mut files {
+			if file.0 == "models/wings.geo.json" {
+				*file = ("models/wings.obj", plate.as_bytes());
+			}
+		}
+		let layout = br#"{"bones":{"left_wing":{},"right_wing":{}}}"#;
+		files.push(("mesh.json", layout));
+		let upload = check_with::<Core>(&zip(&files), BundleKind::Item).expect("the OBJ item uploads");
+		assert_eq!(upload.analysis.unwrap().quads, 3);
+
+		let pet = zip(&[
+			("pet.json", br#"{"archetype":"walking"}"#),
+			("cat.obj", plate.as_bytes()),
+			("cat.png", file("textures/wings.png")),
+		]);
+		let upload = check_with::<Core>(&pet, BundleKind::Pet).expect("the OBJ pet uploads");
+		assert_eq!(upload.analysis.map(|analysis| analysis.quads), Some(3), "{:?}", upload.warnings);
+
+		files.retain(|(name, _)| *name != "models/wings.obj");
+		files.push(("models/wings.obj", b"f 1 2 3"));
+		let broken = issues(&zip(&files), BundleKind::Item);
+		assert_eq!(broken[0].code, "obj_invalid");
+		assert!(broken[0].names["error"].contains("models/wings.obj"));
+	}
+
+	#[test]
 	fn customizable_slots_match_the_loaded_palette() {
+
 		let data = zip(SAMPLE);
 		let capabilities = capabilities();
 		let options = LoadOptions { mode: Mode::Client, identity: 1, capabilities: &capabilities };

@@ -1,0 +1,11 @@
+[package]
+name = "obj-mesh"
+description = "OBJ cosmetics for plusrenderer hosts"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+# The launcher takes this by path as well, so it stays free of either workspace's versions.
+[dependencies]
+serde_json = "1"
