@@ -2,6 +2,12 @@
 
 Veyra Client launcher. Earlier history belongs to upstream OneLauncher (see `UPSTREAM.md`).
 
+## 0.2.2 (2026-12-12)
+
+### Fixes
+
+- Downloads work on networks with broken DNS: when your DNS server cannot look up Mojang's download servers, the launcher retries the lookup over HTTPS through Cloudflare and Google. This fixes the "Some files could not be downloaded" error for many users behind unreliable or filtering resolvers.
+
 ## 0.2.1 (2026-12-12)
 
 ### Fixes
