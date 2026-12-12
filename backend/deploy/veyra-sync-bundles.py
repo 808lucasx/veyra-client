@@ -38,7 +38,7 @@ DATA = Path(os.environ.get("VEYRA_DATA_DIR", "/var/lib/veyra-api"))
 DIST = DATA / "dist"
 LOCAL_JARS = Path(os.environ.get("VEYRA_LOCAL_JARS", "/var/lib/veyra-api/jars"))
 MIN_CLIENT = (1, 0, 0)  # 0.x was the pre-OneClient custom mod; never ship it again
-MAX = 256 * 1024 * 1024
+MAX = 1024 * 1024 * 1024
 TEXT = (".json", ".md", ".txt")
 UPSTREAM_MOD_ID = "Iw9mZi4a"  # PolyPlus on Modrinth
 # Polyfrost's legal documents never apply to Veyra; static/launcher/tos.json is Veyra's.

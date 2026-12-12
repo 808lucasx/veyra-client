@@ -14,4 +14,4 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadWritePaths=/var/lib/veyra-api/dist
-MemoryMax=128M
+MemoryMax=2G
