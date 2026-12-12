@@ -63,6 +63,7 @@ import gg.veyra.client.network.http.BackendAuth
 import gg.veyra.client.privacy.PrivacyGate
 import gg.veyra.client.privacy.RichTextPrivacy
 import gg.veyra.client.social.DiscordLink
+import gg.veyra.client.social.DiscordPresence
 import gg.veyra.client.social.FriendsRepository
 import gg.veyra.client.social.GroupsRepository
 import gg.veyra.client.serverapi.VeyraServerApi
@@ -223,6 +224,7 @@ object VeyraClient {
         step("bad mods") { BadMods.checkAsync() }
         step("login gate") { MinecraftLoginGate.register() }
         step("session refresh") { SessionRefresh.register() }
+        step("discord presence") { DiscordPresence.start() }
         step("featured servers") { FeaturedServers.warmUp() }
         step("status page") { StatusPage.start() }
         step("oneclient server api") { VeyraServerApi.initialize() }

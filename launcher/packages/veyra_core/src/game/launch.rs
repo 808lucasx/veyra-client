@@ -531,6 +531,15 @@ async fn start(
 
     jvm_args.push("-Doneclient.discordDetect=net.minecraft.client.main.Main".to_owned());
 
+    // The launcher may close once the game starts (a setting), so the game shows the presence
+    // itself. Left out when the player turned Discord rich presence off.
+    if let Some(client_id) = veyra_common::constants::DISCORD_CLIENT_ID {
+        if state.settings.read().discord_enabled {
+            jvm_args.push(format!("-Dveyra.discord.clientId={client_id}"));
+            jvm_args.push(format!("-Dveyra.discord.version={}", cluster.mc_version));
+        }
+    }
+
     let crash_dir = cluster.dir()?.join("crash-reports");
     polyio::create_dir_all(&crash_dir).await.ok();
     let error_file = crash_dir.join("hs_err_pid").display().to_string();

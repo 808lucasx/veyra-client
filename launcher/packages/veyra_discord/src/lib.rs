@@ -25,7 +25,7 @@ impl Default for RpcStrings {
     fn default() -> Self {
         Self {
             idle_details: "Idle".into(),
-            playing_details: "Playing Minecraft".into(),
+            playing_details: "Playing Veyra".into(),
             idle_state: "In the launcher".into(),
             website_button: "Website".into(),
         }
