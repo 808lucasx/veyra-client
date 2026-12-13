@@ -873,7 +873,7 @@ impl Component for VanillaFolderRow {
         let game = use_game_snapshot();
         let busy = game.is_launch_pending(cluster_id)
             || game.is_active(cluster_id)
-            || game.is_syncing(cluster_id);
+            || game.is_syncing_shared(cluster_id);
         let mutation = use_cluster_mutation();
         let mut saving = use_state(|| false);
         let enabled = folder.marker(cluster_id).is_ok_and(|p| p.is_file());
