@@ -20,6 +20,7 @@ pub enum ScreenshotsError {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenshotInfo {
+    pub cluster_id: i64,
     pub name: String,
     pub size_bytes: u64,
     pub created: DateTime<Utc>,
@@ -46,7 +47,8 @@ fn ensure_in_clusters(path: &Path) -> ClusterResult<PathBuf> {
 
 #[tracing::instrument(level = "debug", skip(cluster), fields(cluster_id = cluster.id))]
 pub fn list_cluster_screenshots(cluster: &Cluster) -> ClusterResult<Vec<ScreenshotInfo>> {
-    let dir = cluster.game_dir()?.join("screenshots");
+    let dir = cluster.screenshots_dir()?;
+    let external = cluster.uses_vanilla_folder(paths::VanillaFolder::Screenshots);
     let mut out = Vec::new();
 
     let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -59,7 +61,7 @@ pub fn list_cluster_screenshots(cluster: &Cluster) -> ClusterResult<Vec<Screensh
             continue;
         };
 
-        if !is_image(name) {
+        if !is_image(name) || (external && !direct_image(&path, &dir)) {
             continue;
         }
 
@@ -80,6 +82,7 @@ pub fn list_cluster_screenshots(cluster: &Cluster) -> ClusterResult<Vec<Screensh
         let resolution = image::image_dimensions(&path).ok();
 
         out.push(ScreenshotInfo {
+            cluster_id: cluster.id,
             name: name.to_string(),
             size_bytes: meta.len(),
             created,
@@ -94,6 +97,11 @@ pub fn list_cluster_screenshots(cluster: &Cluster) -> ClusterResult<Vec<Screensh
 
 #[tracing::instrument(level = "debug")]
 pub fn load_screenshot(path: &Path, max_edge: Option<u32>) -> ClusterResult<Bytes> {
+    if paths::vanilla_minecraft_dir()
+        .is_some_and(|root| direct_image(path, &root.join("screenshots")))
+    {
+        return load_picked_image(path, max_edge);
+    }
     load_picked_image(&ensure_in_clusters(path)?, max_edge)
 }
 
@@ -120,6 +128,32 @@ pub(crate) fn thumbnail(raw: &[u8], max_edge: u32) -> Option<Bytes> {
     Some(Bytes::from(out))
 }
 
+// Never grant access to the rest of .minecraft, nested directories or linked files.
+fn direct_image(path: &Path, folder: &Path) -> bool {
+    path.parent() == Some(folder)
+        && path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(is_image)
+        && path.symlink_metadata().is_ok_and(|m| m.is_file())
+        && polyio::ensure_under(path, [folder])
+            .ok()
+            .flatten()
+            .is_some()
+}
+
+pub fn delete_cluster_screenshot(cluster: &Cluster, path: &Path) -> ClusterResult<()> {
+    let dir = cluster.screenshots_dir()?;
+    if !direct_image(path, &dir) {
+        return Err(ScreenshotsError::InvalidPath(path.display().to_string()).into());
+    }
+    if cluster.uses_vanilla_folder(paths::VanillaFolder::Screenshots) {
+        trash::delete(path).map_err(|err| ScreenshotsError::Trash(err.to_string()))?;
+        return Ok(());
+    }
+    delete_screenshot(path)
+}
+
 #[tracing::instrument(level = "debug")]
 pub fn delete_screenshot(path: &Path) -> ClusterResult<()> {
     let path = ensure_in_clusters(path)?;
@@ -134,6 +168,20 @@ pub fn delete_screenshot(path: &Path) -> ClusterResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vanilla_gallery_only_accepts_direct_images() {
+        let shot = scratch_png("official");
+        let dir = shot.parent().unwrap();
+        assert!(direct_image(&shot, dir));
+        assert!(!direct_image(&shot, dir.parent().unwrap()));
+        assert!(!direct_image(dir, dir));
+        let other = dir.join("options.txt");
+        std::fs::write(&other, "test").unwrap();
+        assert!(!direct_image(&other, dir));
+        std::fs::remove_file(other).unwrap();
+        std::fs::remove_file(shot).unwrap();
+    }
 
     fn scratch_png(tag: &str) -> PathBuf {
         use std::sync::atomic::{AtomicU32, Ordering};

@@ -159,7 +159,7 @@ pub async fn invalidate_screenshots_queries() {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ScreenshotAction {
-    Delete { path: PathBuf },
+    Delete { cluster_id: i64, path: PathBuf },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -172,9 +172,13 @@ impl MutationCapability for ScreenshotActionMutation {
 
     async fn run(&self, keys: &Self::Keys) -> Result<Self::Ok, Self::Err> {
         match keys {
-            ScreenshotAction::Delete { path } => {
+            ScreenshotAction::Delete { cluster_id, path } => {
+                let cluster = crate::launcher::state()?.clusters.get(*cluster_id).await?;
                 let path = path.clone();
-                Ok(off_ui_blocking(move || veyra_core::delete_screenshot(&path)).await?)
+                Ok(
+                    off_ui_blocking(move || veyra_core::delete_cluster_screenshot(&cluster, &path))
+                        .await?,
+                )
             }
         }
     }

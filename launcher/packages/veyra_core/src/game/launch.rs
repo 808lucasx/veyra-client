@@ -518,6 +518,33 @@ async fn start(
         java.major,
     )?;
 
+    let vanilla_packs = cluster.uses_vanilla_folder(paths::VanillaFolder::ResourcePacks);
+    let vanilla_shots = cluster.uses_vanilla_folder(paths::VanillaFolder::Screenshots);
+    if vanilla_packs || vanilla_shots {
+        let root = paths::vanilla_minecraft_dir()
+            .filter(|path| path.is_dir())
+            .ok_or_else(|| {
+                crate::LauncherError::Minecraft(
+                    "Minecraft folder missing. Check the instance folder settings.".into(),
+                )
+            })?;
+        for (enabled, folder) in [
+            (vanilla_packs, paths::VanillaFolder::ResourcePacks),
+            (vanilla_shots, paths::VanillaFolder::Screenshots),
+        ] {
+            if enabled {
+                polyio::create_dir_all(root.join(folder.name())).await?;
+            }
+        }
+        apply_vanilla_folders(
+            &mut mc_args,
+            &mut jvm_args,
+            &root,
+            vanilla_packs,
+            vanilla_shots,
+        );
+    }
+
     let mods_dir = paths::cluster_mods_dir(&cluster.folder_name)?;
     if let Some(arg) = crate::game::mods_folder_argument(
         cluster.mc_loader,
@@ -1252,6 +1279,32 @@ fn apply_env(command: &mut Command, profile: &GameSettingsProfile) {
     }
 }
 
+fn apply_vanilla_folders(
+    game: &mut Vec<String>,
+    jvm: &mut Vec<String>,
+    root: &Path,
+    packs: bool,
+    shots: bool,
+) {
+    if packs {
+        // Avoid duplicate options when a profile already specifies a custom pack directory.
+        let mut args = std::mem::take(game).into_iter().peekable();
+        while let Some(arg) = args.next() {
+            if arg == "--resourcePackDir" {
+                args.next_if(|next| !next.starts_with("--"));
+            } else if !arg.starts_with("--resourcePackDir=") {
+                game.push(arg);
+            }
+        }
+        game.push("--resourcePackDir".to_owned());
+        game.push(root.join("resourcepacks").to_string_lossy().into_owned());
+    }
+    if shots {
+        jvm.retain(|arg| !arg.starts_with("-Dveyra.screenshotRoot="));
+        jvm.push(format!("-Dveyra.screenshotRoot={}", root.display()));
+    }
+}
+
 #[tracing::instrument(skip(cwd), fields(hook), level = "debug")]
 async fn run_hook(hook: Option<&str>, cwd: &Path) -> Option<String> {
     let hook = hook.map(str::trim).filter(|h| !h.is_empty())?;
@@ -1433,6 +1486,43 @@ mod tests {
 #[cfg(test)]
 mod jvm_arg_tests {
     use super::jvm_args_with;
+
+    #[test]
+    fn vanilla_folders_are_independent_and_preserve_game_directory() {
+        let root = std::path::Path::new("Player Name/.minecraft");
+        for (packs, shots) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut game = vec![
+                "--gameDir".to_owned(),
+                "My instance".to_owned(),
+                "--resourcePackDir".to_owned(),
+                "old packs".to_owned(),
+                "--resourcePackDir=profile".to_owned(),
+                "--fullscreen".to_owned(),
+            ];
+            let mut jvm = vec!["-Xmx2G".to_owned()];
+            let original = game.clone();
+            super::apply_vanilla_folders(&mut game, &mut jvm, root, packs, shots);
+            if packs {
+                assert_eq!(
+                    &game[..4],
+                    [
+                        "--gameDir",
+                        "My instance",
+                        "--fullscreen",
+                        "--resourcePackDir"
+                    ]
+                );
+                assert_eq!(game[4], root.join("resourcepacks").to_string_lossy());
+            } else {
+                assert_eq!(game, original);
+            }
+            assert_eq!(jvm[0], "-Xmx2G");
+            assert_eq!(jvm.len(), if shots { 2 } else { 1 });
+            if shots {
+                assert_eq!(jvm[1], "-Dveyra.screenshotRoot=Player Name/.minecraft");
+            }
+        }
+    }
 
     #[test]
     fn the_extra_argument_lands_after_the_profile() {

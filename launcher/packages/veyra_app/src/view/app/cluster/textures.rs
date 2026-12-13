@@ -50,7 +50,20 @@ impl Component for ClusterTextures {
         );
         items.extend(folder_pack_rows(folder_packs));
 
+        let vanilla = cluster
+            .uses_vanilla_folder(veyra_common::paths::VanillaFolder::ResourcePacks)
+            .then(veyra_common::paths::vanilla_minecraft_dir)
+            .flatten();
         cluster_content()
+            .maybe_child(vanilla.map(|root| {
+                crate::view::app::settings::settings_row(
+                    crate::components::IconType::Folder,
+                    t("oneclient.cluster.settings.vanilla.packs"),
+                    t("oneclient.cluster.settings.vanilla.open"),
+                    crate::components::open_folder_button(root.join("resourcepacks")),
+                )
+                .into_element()
+            }))
             .child(PacksFolderWatch::new(&cluster, ContentType::ResourcePack))
             .child(
                 PackageManager::new(

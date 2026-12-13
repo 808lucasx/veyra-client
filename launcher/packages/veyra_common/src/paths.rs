@@ -136,6 +136,41 @@ pub fn cluster_reset_backups_dir() -> PathsResult<PathBuf> {
     Ok(data_dir()?.join(".reset-backups"))
 }
 
+/// The official launcher's directory, independent of Veyra's shared game directory.
+pub fn vanilla_minecraft_dir() -> Option<PathBuf> {
+    let base = BaseDirs::new()?;
+    #[cfg(target_os = "windows")]
+    let root = base.data_dir().join(".minecraft");
+    #[cfg(target_os = "macos")]
+    let root = base.data_dir().join("minecraft");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let root = base.home_dir().join(".minecraft");
+    Some(root)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum VanillaFolder {
+    ResourcePacks,
+    Screenshots,
+}
+
+impl VanillaFolder {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::ResourcePacks => "resourcepacks",
+            Self::Screenshots => "screenshots",
+        }
+    }
+
+    /// Keep opt-ins outside imported game directories. Cluster IDs are auto-incrementing.
+    pub fn marker(self, cluster_id: i64) -> PathsResult<PathBuf> {
+        Ok(data_dir()?
+            .join("instance-folders")
+            .join(cluster_id.to_string())
+            .join(self.name()))
+    }
+}
+
 pub fn shared_minecraft_dir() -> PathsResult<PathBuf> {
     Ok(data_dir()?.join(".minecraft"))
 }

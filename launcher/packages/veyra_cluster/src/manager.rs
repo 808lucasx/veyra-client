@@ -563,6 +563,45 @@ impl ClusterManager {
     }
 
     #[tracing::instrument(level = "debug", skip(self))]
+    pub async fn set_vanilla_folder(
+        &self,
+        cluster_id: ClusterId,
+        folder: veyra_common::paths::VanillaFolder,
+        enabled: bool,
+    ) -> ClusterResult<()> {
+        use veyra_common::paths::{VanillaFolder, vanilla_minecraft_dir};
+        let cluster = self.get(cluster_id).await?;
+        let marker = folder.marker(cluster_id)?;
+        if enabled {
+            if folder == VanillaFolder::Screenshots && !cluster.uses_bundles() {
+                return Err(
+                    std::io::Error::other("Screenshot redirection requires Veyra Client.").into(),
+                );
+            }
+            let root = vanilla_minecraft_dir()
+                .filter(|p| p.is_dir())
+                .ok_or_else(|| {
+                    std::io::Error::other(
+                        "Minecraft folder not found. Start the official launcher first.",
+                    )
+                })?;
+            polyio::create_dir_all(root.join(folder.name())).await?;
+            polyio::create_dir_all(marker.parent().expect("folder settings directory")).await?;
+            // Never truncate an existing file or follow a marker symlink on write.
+            if let Err(err) = std::fs::File::create_new(&marker)
+                && (err.kind() != std::io::ErrorKind::AlreadyExists || !marker.is_file())
+            {
+                return Err(err.into());
+            }
+        } else if let Err(err) = std::fs::remove_file(marker)
+            && err.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(err.into());
+        }
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "debug", skip(self))]
     pub async fn set_shared_packs(
         &self,
         cluster_id: ClusterId,

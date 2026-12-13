@@ -69,8 +69,8 @@ pub use veyra_cluster::schematics::{
     SchematicInfo, add_schematics, delete_schematic, list_cluster_schematics, schematics_dir,
 };
 pub use veyra_cluster::screenshots::{
-    ScreenshotInfo, ScreenshotsError, delete_screenshot, list_cluster_screenshots,
-    load_picked_image, load_screenshot,
+    ScreenshotInfo, ScreenshotsError, delete_cluster_screenshot, delete_screenshot,
+    list_cluster_screenshots, load_picked_image, load_screenshot,
 };
 pub use veyra_cluster::worlds::{
     DataPackInfo, LEVEL_DAT, PackIcon, WORLD_ICON, WorldInfo, WorldsError, add_world_datapacks,

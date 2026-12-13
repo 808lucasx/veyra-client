@@ -79,6 +79,7 @@ impl Component for ScreenshotViewer {
         let copy_path = info.path.clone();
         let copy_dispatch = dispatch.clone();
         let delete_path = info.path.clone();
+        let cluster_id = info.cluster_id;
 
         let menu_overlay = (*menu.read()).map(|(x, y)| {
             let menu_close = menu_delete_close.clone();
@@ -88,6 +89,7 @@ impl Component for ScreenshotViewer {
                 x,
                 y,
                 info.path.clone(),
+                cluster_id,
                 action,
                 dispatch.clone(),
                 move |()| menu_close.call(()),
@@ -230,6 +232,7 @@ impl Component for ScreenshotViewer {
                                             .danger()
                                             .on_press(move |_| {
                                                 action.mutate(ScreenshotAction::Delete {
+                                                    cluster_id,
                                                     path: delete_path.clone(),
                                                 });
                                                 delete_close.call(());
@@ -251,6 +254,7 @@ pub fn screenshot_context_menu(
     x: f32,
     y: f32,
     path: PathBuf,
+    cluster_id: i64,
     action: UseScreenshotAction,
     dispatch: Actions,
     on_deleted: impl Into<EventHandler<()>>,
@@ -294,6 +298,7 @@ pub fn screenshot_context_menu(
         .separator()
         .danger_action(IconType::Trash01, t("oneclient.common.delete"), move |()| {
             action.mutate(ScreenshotAction::Delete {
+                cluster_id,
                 path: delete_path.clone(),
             });
             on_deleted.call(());

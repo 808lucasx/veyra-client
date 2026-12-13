@@ -310,6 +310,11 @@ pub enum ClusterAction {
     DeleteSharedGroup {
         name: String,
     },
+    SetVanillaFolder {
+        cluster_id: ClusterId,
+        folder: veyra_common::paths::VanillaFolder,
+        enabled: bool,
+    },
     SetSharedPacks {
         cluster_id: ClusterId,
         enabled: bool,
@@ -625,6 +630,28 @@ impl MutationCapability for ClusterMutation {
                 .map_err(|err| veyra_content::ContentError::InvalidData {
                     reason: err.to_string(),
                 }),
+            ClusterAction::SetVanillaFolder {
+                cluster_id,
+                folder,
+                enabled,
+            } => {
+                if state.games.is_active(*cluster_id)
+                    || state.games.is_syncing(*cluster_id)
+                    || veyra_core::clusters::is_resetting(*cluster_id)
+                {
+                    Err(veyra_content::ContentError::InvalidData {
+                        reason: t("oneclient.cluster.settings.vanilla.busy").to_string(),
+                    })
+                } else {
+                    state
+                        .clusters
+                        .set_vanilla_folder(*cluster_id, *folder, *enabled)
+                        .await
+                        .map_err(|err| veyra_content::ContentError::InvalidData {
+                            reason: err.to_string(),
+                        })
+                }
+            }
             ClusterAction::SetSharedPacks {
                 cluster_id,
                 enabled,
@@ -934,6 +961,9 @@ impl MutationCapability for ClusterMutation {
                 .body(err)
                 .error()
                 .send();
+        }
+        if matches!(keys, ClusterAction::SetVanillaFolder { .. }) {
+            super::screenshots::invalidate_screenshots_queries().await;
         }
         let enabled_only = match keys {
             ClusterAction::Batch(actions) => actions

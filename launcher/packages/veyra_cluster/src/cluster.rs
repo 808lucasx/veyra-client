@@ -185,6 +185,20 @@ impl Cluster {
         content_type.is_global() && !self.uses_dedicated_dir()
     }
 
+    pub fn uses_vanilla_folder(&self, folder: paths::VanillaFolder) -> bool {
+        (folder != paths::VanillaFolder::Screenshots || self.uses_bundles())
+            && folder.marker(self.id).is_ok_and(|p| p.is_file())
+    }
+
+    pub fn screenshots_dir(&self) -> ClusterResult<PathBuf> {
+        if self.uses_vanilla_folder(paths::VanillaFolder::Screenshots)
+            && let Some(root) = paths::vanilla_minecraft_dir()
+        {
+            return Ok(root.join("screenshots"));
+        }
+        Ok(self.game_dir()?.join("screenshots"))
+    }
+
     pub fn uses_shared_packs(&self) -> bool {
         self.is_isolated() && paths::cluster_uses_shared_packs(&self.folder_name)
     }

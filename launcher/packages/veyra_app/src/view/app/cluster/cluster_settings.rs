@@ -192,6 +192,12 @@ impl Component for ClusterSettings {
             Vec::new()
         };
 
+        use veyra_common::paths::VanillaFolder;
+        let vanilla_rows: Vec<Element> = [VanillaFolder::ResourcePacks, VanillaFolder::Screenshots]
+            .into_iter()
+            .filter(|folder| *folder != VanillaFolder::Screenshots || cluster.uses_bundles())
+            .map(|folder| VanillaFolderRow { cluster_id, folder }.into_element())
+            .collect();
         let shared_packs_row: Vec<Element> = if cluster.is_isolated() {
             vec![
                 SharedPacksRow {
@@ -285,6 +291,7 @@ impl Component for ClusterSettings {
                         }
                         .into_element(),
                     ))
+                    .append_children(vanilla_rows)
                     .append_children(shared_packs_row)
                     .append_children(take_bundles_row)
                     .append_children(copy_mod_files_row)
@@ -849,6 +856,72 @@ impl Component for ResetInstanceRow {
                 )
                 .into_element()
             }))
+    }
+}
+
+#[derive(PartialEq)]
+struct VanillaFolderRow {
+    cluster_id: i64,
+    folder: veyra_common::paths::VanillaFolder,
+}
+
+impl Component for VanillaFolderRow {
+    fn render(&self) -> impl IntoElement {
+        use veyra_common::paths::VanillaFolder;
+        let cluster_id = self.cluster_id;
+        let folder = self.folder;
+        let game = use_game_snapshot();
+        let busy = game.is_launch_pending(cluster_id)
+            || game.is_active(cluster_id)
+            || game.is_syncing(cluster_id);
+        let mutation = use_cluster_mutation();
+        let mut saving = use_state(|| false);
+        let enabled = folder.marker(cluster_id).is_ok_and(|p| p.is_file());
+        let (icon, title, description) = match folder {
+            VanillaFolder::ResourcePacks => (
+                IconType::PaintPour,
+                t("oneclient.cluster.settings.vanilla.packs"),
+                t("oneclient.cluster.settings.vanilla.packs_hint"),
+            ),
+            VanillaFolder::Screenshots => (
+                IconType::Eye,
+                t("oneclient.cluster.settings.vanilla.shots"),
+                t("oneclient.cluster.settings.vanilla.shots_hint"),
+            ),
+        };
+        let on_toggle: EventHandler<()> = (move |()| {
+            if busy || *saving.peek() {
+                return;
+            }
+            saving.set(true);
+            spawn_in_window(async move {
+                let _ = mutation
+                    .mutate_async(ClusterAction::SetVanillaFolder {
+                        cluster_id,
+                        folder,
+                        enabled: !enabled,
+                    })
+                    .await;
+                saving.set(false);
+            });
+        })
+        .into();
+        let toggle = toggle_controlled(enabled, on_toggle);
+        if busy || *saving.read() {
+            settings_row_disabled(
+                icon,
+                title,
+                if busy {
+                    t("oneclient.cluster.settings.vanilla.busy")
+                } else {
+                    description
+                },
+                toggle,
+            )
+            .into_element()
+        } else {
+            settings_row(icon, title, description, toggle).into_element()
+        }
     }
 }
 

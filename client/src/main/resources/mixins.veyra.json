@@ -363,6 +363,7 @@
     //? if > 1.8.9
     "client.lobby.MixinLoadingOverlay",
     "client.lobby.MixinMinecraft",
+    "client.lobby.MixinScreenshotDirectory",
     //? if = 1.8.9
     //"client.lobby.MixinMinecraftStartup",
     "client.lobby.MixinMinecraftServer",

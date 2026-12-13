@@ -2,6 +2,14 @@
 
 Veyra Client launcher. Earlier history belongs to upstream OneLauncher (see `UPSTREAM.md`).
 
+## 0.2.3 (2026-12-14)
+
+### Minecraft folders
+
+- Open Versions, click the gear beside Play and scroll to Content. You can now use the official Minecraft resource pack folder, screenshot folder or both. Each instance has its own switches.
+- Resource packs change on the next launch. Veyra Client 1.0.17 and later can also save F2 screenshots to the official folder and show them in the launcher gallery.
+- Both switches start off. Switching back leaves all files where they are. Worlds, mods and settings stay in their usual folders.
+
 ## 0.2.2 (2026-12-12)
 
 ### Fixes

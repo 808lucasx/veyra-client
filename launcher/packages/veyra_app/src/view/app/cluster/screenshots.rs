@@ -34,11 +34,9 @@ pub struct ClusterScreenshots {
 
 impl Component for ClusterScreenshots {
     fn render(&self) -> impl IntoElement {
-        let cluster = use_cluster(self.cluster_id);
-        let folder = cluster
-            .as_ref()
-            .and_then(|c| c.game_dir().ok())
-            .map(|d| d.join("screenshots"));
+        let cluster_id = self.cluster_id;
+        let cluster = use_cluster(cluster_id);
+        let folder = cluster.as_ref().and_then(|c| c.screenshots_dir().ok());
 
         let query = use_cluster_screenshots(self.cluster_id);
         // Otherwise a screenshot taken in game only shows up on the next visit
@@ -143,7 +141,7 @@ impl Component for ClusterScreenshots {
             let paths = selected.clone();
             confirm_panel(paths.len(), confirm_delete, move || {
                 for path in paths.iter().cloned() {
-                    action.mutate(ScreenshotAction::Delete { path });
+                    action.mutate(ScreenshotAction::Delete { cluster_id, path });
                 }
                 selection.exit();
                 confirm_delete.clone().set(false);
@@ -157,6 +155,7 @@ impl Component for ClusterScreenshots {
                     x,
                     y,
                     path,
+                    cluster_id,
                     action,
                     menu_dispatch.clone(),
                     |()| {},
