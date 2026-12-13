@@ -1,6 +1,6 @@
 # Attribution
 
-The source code of this repository is licensed under the GNU General Public License, Version 3 only, which is provided in the file [LICENSE](./LICENSE), with a header provided below. Certain files in our library wrappers may be under a different license or [require credit](#additional-libraries), with their specific headers outlined in the below non-exhaustive list.
+The Veyra launcher uses the [GNU General Public License, version 3 only](LICENSE). Some library wrappers have their own terms or require credit. The [additional libraries](#additional-libraries) section lists the notices we include for those components.
 
 ## OneLauncher
 
@@ -38,10 +38,10 @@ Any files depicting [Polyfrost branding](https://polyfrost.org/legal/branding), 
 All rights reserved. Copyright (C) 2022~CURRENT Polyfrost
 ```
 
-This includes, but may not be limited to, the following files:
+The original Polyfrost notice lists these upstream paths among the examples.
 
-* [`packages/distribution/icons/*`](./packages/distribution/icons/)
-* [`apps/frontend/src/assets/licensed/*`](./apps/frontend/src/assets/licensed/)
+* `packages/distribution/icons/*`
+* `apps/frontend/src/assets/licensed/*`
 
 ## Additional Libraries
 

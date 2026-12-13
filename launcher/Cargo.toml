@@ -10,12 +10,12 @@ authors = [
   "Polyfrost",
   "Polyfrost Contributors",
 ]
-documentation = "https://github.com/Polyfrost/OneLauncher"
+documentation = "https://github.com/808lucasx/veyra-client/tree/main/launcher"
 edition = "2024"
-homepage = "https://polyfrost.org/projects/oneclient"
+homepage = "https://github.com/808lucasx/veyra-client"
 license = "GPL-3.0-only"
 readme = "README.md"
-repository = "https://github.com/Polyfrost/OneLauncher"
+repository = "https://github.com/808lucasx/veyra-client"
 rust-version = "1.97"
 version = "0.2.2"
 

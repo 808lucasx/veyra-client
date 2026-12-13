@@ -3,7 +3,7 @@ members = [".", "database/*", "obj-mesh"]
 
 [workspace.package]
 edition = "2024"
-repository = "https://github.com/Polyfrost/plus-backend"
+repository = "https://github.com/808lucasx/veyra-client"
 
 [workspace.dependencies]
 serde = { version = "1.0.219", features = ["derive"] }
@@ -52,7 +52,7 @@ name = "plus-backend"
 version = "0.1.0"
 edition.workspace = true
 repository.workspace = true
-license-file = "LICENSE.md"
+license-file = "LICENSE"
 publish = false
 
 [dependencies]
