@@ -17,6 +17,7 @@
   "veyra.session.refreshing": "Refreshing session...",
   "veyra.session.reconnecting": "Reconnecting...",
   "veyra.session.refreshFailed": "Refresh failed - click to retry",
+  "veyra.offline.declined": "Veyra online features are off because the Terms of Service were declined. Other players cannot see you as a Veyra user and you cannot see their cosmetics. Turn them on in Veyra settings.",
   "veyra.signIn.paused": "Minecraft is limiting sign-ins right now. Veyra will try again soon.",
   "veyra.signIn.stopped": "Minecraft is still limiting sign-ins, so Veyra stopped trying. Wait a few minutes, then press Try again in Socials.",
   "veyra.signIn.limited.title": "Sign-in paused",
