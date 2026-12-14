@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0b13">
+  <title>Cosmetics · Veyra</title>
+  <meta name="description" content="Explore every Veyra cosmetic and try on capes, wings, outfits and emotes with your Minecraft skin.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/Outfit-Bold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./wardrobe.css">
+  <script type="module" src="./wardrobe.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <a class="brand" href="/"><img src="/assets/mark.svg" width="30" height="30" alt="">VEYRA</a>
+    <nav aria-label="Main"><a href="/">Home</a><a href="./" aria-current="page">Cosmetics</a></nav>
+    <a class="download" href="/#launcher">Download<span> Veyra</span></a>
+  </div></header>
+  <main class="wrap">
+    <div class="heading"><h1>Cosmetics</h1><span id="total"></span></div>
+    <div class="layout">
+      <aside aria-label="Fitting room">
+        <div class="fitting">
+          <div class="stage">
+            <canvas id="model" tabindex="0" aria-label="3D skin preview. Drag or use arrow keys to rotate. Use plus and minus to zoom."></canvas>
+            <div class="tools">
+              <button id="minus" aria-label="Zoom out">−</button>
+              <button id="plus" aria-label="Zoom in">+</button>
+              <button id="pause" aria-label="Pause animations" title="Pause animations">Ⅱ</button>
+            </div>
+            <div class="views"><button id="front">Front</button><button id="back">Back</button></div>
+            <p id="notice" role="status" hidden></p>
+          </div>
+          <div class="skin">
+            <form id="lookup">
+              <label for="username">Minecraft username</label>
+              <button type="button" class="link" id="default" hidden>Reset skin</button>
+              <div class="field"><input id="username" maxlength="16" placeholder="Enter a Java player name" required spellcheck="false" autocapitalize="off" autocomplete="off"><button type="submit" class="apply">Load skin</button></div>
+            </form>
+            <p id="feedback" role="status">Drag to rotate. Skin lookup uses MCHeads.</p>
+          </div>
+        </div>
+        <div class="outfit">
+          <div class="line"><h2>Wearing</h2><button class="link" id="clear">Clear all</button></div>
+          <div id="worn"></div>
+        </div>
+      </aside>
+      <section aria-label="Cosmetic catalog">
+        <label class="search">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="search" type="search" placeholder="Search cosmetics" aria-label="Search cosmetics">
+        </label>
+        <div id="filters" aria-label="Filter by category" role="group"></div>
+        <div class="line paging"><span id="count" aria-live="polite">Loading cosmetics…</span>
+          <div><button id="prev" aria-label="Previous page">‹</button><span id="pages"></span><button id="next" aria-label="Next page">›</button></div>
+        </div>
+        <div id="items"></div>
+        <div id="empty" hidden><p>No cosmetics match this search.</p><button class="link">Show all cosmetics</button></div>
+        <div class="line foot"><span>Previews may differ slightly in-game.</span><button class="link" id="more">Next page →</button></div>
+      </section>
+    </div>
+    <noscript>Enable JavaScript to browse and try on cosmetics.</noscript>
+  </main>
+</body>
+</html>

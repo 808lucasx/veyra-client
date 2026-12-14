@@ -1,0 +1,13 @@
+[Unit]
+Description=Publish the Veyra wardrobe catalog
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/veyra-site/veyra-catalog.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/www/veyra-site/assets/cosmetics
+

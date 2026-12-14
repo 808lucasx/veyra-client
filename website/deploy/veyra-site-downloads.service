@@ -1,0 +1,13 @@
+[Unit]
+Description=Refresh Veyra website download links from the latest launcher release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/veyra-site/veyra-site-downloads.py
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/www/veyra-site
