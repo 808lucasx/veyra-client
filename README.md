@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/808lucasx/veyra-client/releases/tag/launcher-v0.2.2">Download for Windows or Linux</a></strong>
+  <strong><a href="https://github.com/808lucasx/veyra-client/releases/latest">Download for Windows or Linux</a></strong>
   &nbsp; · &nbsp; <a href="https://github.com/808lucasx/veyra-client/releases">All releases</a>
   &nbsp; · &nbsp; <a href="https://github.com/808lucasx/veyra-client/issues">Report a bug</a>
 </p>
