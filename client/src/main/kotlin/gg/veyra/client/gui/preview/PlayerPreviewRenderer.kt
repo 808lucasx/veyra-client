@@ -1454,11 +1454,15 @@ object PlayerPreviewRenderer {
         capeFor(mc, source)?.takeIf { shown == null || PlayerModelPart.CAPE in shown }?.let { cape ->
             mc.textureManager.bind(cape)
             GlStateManager.pushMatrix()
-            GlStateManager.translatef(0f, 0f, 0.125f)
-            GlStateManager.rotatef(6f, 1f, 0f, 0f)
-            GlStateManager.rotatef(180f, 0f, 1f, 0f)
-            model.renderCape(MODEL_SCALE)
-            GlStateManager.popMatrix()
+            try {
+                if (emote.isActive) model.body.transform(MODEL_SCALE)
+                GlStateManager.translatef(0f, 0f, 0.125f)
+                GlStateManager.rotatef(6f, 1f, 0f, 0f)
+                GlStateManager.rotatef(180f, 0f, 1f, 0f)
+                model.renderCape(MODEL_SCALE)
+            } finally {
+                GlStateManager.popMatrix()
+            }
         }
         GlStateManager.disableBlend()
 

@@ -14,16 +14,19 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.layers.CapeLayer;
-//? if >= 1.21.11 {
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+//? if >= 1.21.11 {
+import gg.veyra.client.cosmetics.access.AvatarEmoteRenderAccess;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import gg.veyra.compat.EntityModelFeaturesCompat;
 //?} else {
-/*import com.mojang.blaze3d.vertex.VertexConsumer;
+/*import gg.veyra.client.cosmetics.access.PlayerEmotesAccess;
+import net.minecraft.client.player.AbstractClientPlayer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -48,7 +51,9 @@ public abstract class MixinCapeLayer {
     private void veyra$followRoot(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot, Operation<Void> original) {
         poseStack.pushPose();
         try {
-            if (!EntityModelFeaturesCompat.animatesRoot(((RenderLayer<?, ?>) (Object) this).getParentModel())) {
+            // PlayerCapeModel runs PlayerModel.setupAnim and inherits both root and body.
+            boolean posed = state instanceof AvatarEmoteRenderAccess access && access.veyra$boundEmoteController().isActive();
+            if (!posed && !EntityModelFeaturesCompat.animatesRoot(((RenderLayer<?, ?>) (Object) this).getParentModel())) {
                 ((RenderLayer<?, ?>) (Object) this).getParentModel().root().translateAndRotate(poseStack);
             }
             original.call(poseStack, collector, light, state, yRot, xRot);
@@ -59,7 +64,22 @@ public abstract class MixinCapeLayer {
 
     @WrapOperation(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/rendertype/RenderTypes;entitySolid(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
     //?} else {
-    /*@WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderType;entitySolid(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/RenderType;"))
+    /*@WrapMethod(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V")
+    private void veyra$followTorso(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float walk, float speed, float delta, float age, float yaw, float pitch, Operation<Void> original) {
+        if (!(player instanceof PlayerEmotesAccess access) || !access.veyra$emoteController().isActive()) {
+            original.call(pose, buffers, light, player, walk, speed, delta, age, yaw, pitch);
+            return;
+        }
+        pose.pushPose();
+        try {
+            ((PlayerModel<?>) ((RenderLayer<?, ?>) (Object) this).getParentModel()).body.translateAndRotate(pose);
+            original.call(pose, buffers, light, player, walk, speed, delta, age, yaw, pitch);
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderType;entitySolid(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/RenderType;"))
     *///?}
     private RenderType veyra$capeType(Identifier texture, Operation<RenderType> original) {
         CachedCape cape = CosmeticAssetCache.capeForTexture(texture);

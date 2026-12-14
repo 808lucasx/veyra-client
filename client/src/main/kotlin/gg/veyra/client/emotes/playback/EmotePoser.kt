@@ -131,6 +131,9 @@ object EmotePoser {
     private var posedModel: PlayerModel? = null
     private var posedEntity: Entity? = null
 
+    @JvmStatic
+    fun isPosed(model: PlayerModel, entity: Entity): Boolean = model === posedModel && entity === posedEntity
+
     private val rest = FloatArray(3)
     private val hatBefore = Matrix4f()
     private val headPose = Matrix4f()

@@ -788,7 +788,10 @@ object CosmeticCatalog {
     // One entry per buyable cosmetic emotes are excluded and have their own list
     fun cosmeticGroupViews(): List<CosmeticGroupView> =
         groupMeta.values.mapNotNull { meta ->
-            val variants = meta.variantIds.mapNotNull { cosmeticDefinitions[it] }
+            // The account response can also include retired shared bundles through a role.
+            val variants = meta.variantIds.mapNotNull { id ->
+                cosmeticDefinitions[id]?.takeUnless { id !in publicIds && it.isSharedWardrobe() }
+            }
             if (variants.isEmpty()) {
                 null
             } else {

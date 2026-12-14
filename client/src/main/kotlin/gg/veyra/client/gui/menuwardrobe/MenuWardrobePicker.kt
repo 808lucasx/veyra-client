@@ -125,19 +125,22 @@ internal class PickerModel(
 
 private enum class PickerFilter(val label: String) {
     All("All"),
+    Lunar("Lunar"),
     Equipped("Equipped"),
 }
 
 private enum class ApplyAction { Equip, Unequip, Equipped }
 
 private val PickerFilters = listOf(PickerFilter.All, PickerFilter.Equipped)
+private val CollectionFilters = listOf(PickerFilter.All, PickerFilter.Lunar, PickerFilter.Equipped)
 
 private fun PickerEntry.matches(filter: PickerFilter, query: String): Boolean {
     val passes = when (filter) {
         PickerFilter.All -> true
+        PickerFilter.Lunar -> item?.lunar == true
         PickerFilter.Equipped -> equipped
     }
-    return passes && (query.isBlank() || name.contains(query.trim(), ignoreCase = true))
+    return passes && (item?.matchesSearch(query) ?: name.contains(query.trim(), ignoreCase = true))
 }
 
 private fun PickerModel.applyAction(): ApplyAction? {
@@ -276,7 +279,8 @@ internal fun SlotPicker(model: PickerModel, modifier: Modifier = Modifier) {
                     placeholder = "Search ${model.type.displayName.lowercase()}",
                     size = ControlSize.Regular,
                 )
-                Segmented(PickerFilters, filter, { filter = it }, label = { it.label })
+                val filters = if (model.entries.any { it.item?.lunar == true }) CollectionFilters else PickerFilters
+                Segmented(filters, filter, { filter = it }, label = { it.label })
             }
             Box(
                 Modifier

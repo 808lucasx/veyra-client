@@ -9,6 +9,26 @@ import java.io.File
 
 class CapeTimelineTest {
     @Test
+    fun `wearable sheet uses source ticks and falls back on invalid metadata`() {
+        val dir = java.nio.file.Files.createTempDirectory("wearable").toFile()
+        val texture = File(dir, "skin.png")
+        val meta = File(dir, "skin.png.mcmeta")
+        try {
+            assertNull(CapeTimeline.forSheet(texture, 64, 128))
+            meta.writeText("""{"animation":{"width":64,"height":32,"frametime":2}}""")
+            val timeline = CapeTimeline.forSheet(texture, 64, 128)!!
+            assertEquals(0f, timeline.offsetAt(0.099))
+            assertEquals(0.25f, timeline.offsetAt(0.100))
+            assertEquals(0.75f, timeline.offsetAt(0.350))
+            assertEquals(0f, timeline.offsetAt(0.400))
+            assertNull(CapeTimeline.forSheet(texture, 64, 129))
+        } finally {
+            meta.delete()
+            dir.delete()
+        }
+    }
+
+    @Test
     fun `frames default to a cape's two to one shape and one tick each`() {
         val timeline = CapeTimeline.parse("""{"animation":{}}""", 64, 128)!!
         assertEquals(4, timeline.frames)

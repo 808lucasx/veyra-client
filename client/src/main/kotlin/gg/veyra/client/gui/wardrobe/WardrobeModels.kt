@@ -119,11 +119,27 @@ internal data class CosmeticUiItem(
     val equippedCosmeticId: Int? = equippedVariantId,
     val memberIds: Set<Int> = emptySet(),
     val grouped: Boolean = false,
-    val shoulderPet: Boolean = false,
+    val lunar: Boolean = false,
 ) {
-    // Keep the attachment slot when browsing a shoulder companion in Pets.
-    fun inCategory(category: CosmeticType): Boolean =
-        type == category || (category == CosmeticType.Pet && shoulderPet)
+    // The catalog's equipment slot stays unchanged when browsing a shoulder pet.
+    val category: CosmeticType
+        get() = if (lunar && type == CosmeticType.Shoulder) CosmeticType.Pet else type
+
+    fun inCategory(filter: CosmeticType): Boolean = type == filter || category == filter
+
+    fun matchesSearch(query: String): Boolean {
+        val text = query.trim()
+        if (text.isEmpty() || name.contains(text, ignoreCase = true)) return true
+        if (!lunar) return false
+        val label = when (category) {
+            CosmeticType.Pet -> if (type == CosmeticType.Shoulder) "Shoulder Pets" else "Pets Companions"
+            CosmeticType.Aura -> "Auras"
+            CosmeticType.Emote -> "Emotes"
+            else -> category.displayName
+        }
+        val terms = "Lunar $label $name"
+        return text.split(' ').all { terms.contains(it, ignoreCase = true) }
+    }
 
     val id: Int get() = groupId
     val key: CosmeticGroupKey get() = CosmeticGroupKey(groupId, grouped)
@@ -139,6 +155,7 @@ internal fun selectedVariantId(item: CosmeticUiItem, picks: Map<CosmeticGroupKey
 
 internal enum class WardrobeSection(val label: String, val icon: String) {
     Featured("Featured", "star-filled"),
+    Lunar("Lunar", "assets/veyra/ico/stars.svg"),
     Outfits("Outfits", "profiles"),
     Skins("Skins", "paintbrush"),
     Emotes("Emotes", "lightning-01"),

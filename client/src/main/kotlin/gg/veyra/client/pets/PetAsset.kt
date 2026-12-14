@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import net.minecraft.resources.Identifier
 import org.polyfrost.plusrenderer.CosmeticAsset
 import gg.veyra.VeyraConstants
+import gg.veyra.client.cosmetics.CapeTimeline
 import gg.veyra.client.cosmetics.CosmeticRevision
 import gg.veyra.client.cosmetics.assets.CosmeticMesh
 import gg.veyra.client.cosmetics.render.CustomColors
@@ -42,6 +43,7 @@ class PetAsset internal constructor(
     val scale: Float,
     val anchor: String?,
     internal val frames: Int,
+    internal val textureTimeline: CapeTimeline? = null,
     val isAnimated: Boolean,
     private val width: Int,
     private val height: Int,

@@ -1,7 +1,10 @@
 package gg.veyra.mixin.client.cosmetics;
 
 //? if = 1.8.9 {
-/*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+/*import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import gg.veyra.client.emotes.playback.EmotePoser;
+import net.minecraft.client.render.platform.GlStateManager;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.entity.living.player.ClientPlayerEntity;
@@ -25,6 +28,23 @@ public abstract class MixinLegacyCapeLayer {
 
     @Unique
     private Identifier veyra$texture;
+
+    // Wrap the whole layer so LegacyWaveyCapes' early render inherits the same attachment.
+    @WrapMethod(method = "render(Lnet/minecraft/client/entity/living/player/ClientPlayerEntity;FFFFFFF)V")
+    private void veyra$followTorso(ClientPlayerEntity player, float walk, float speed, float delta, float age, float yaw, float pitch, float scale, Operation<Void> original) {
+        PlayerModel model = parent.getModel();
+        if (!EmotePoser.isPosed(model, player)) {
+            original.call(player, walk, speed, delta, age, yaw, pitch, scale);
+            return;
+        }
+        GlStateManager.pushMatrix();
+        try {
+            model.body.transform(scale);
+            original.call(player, walk, speed, delta, age, yaw, pitch, scale);
+        } finally {
+            GlStateManager.popMatrix();
+        }
+    }
 
     @ModifyArg(method = "render(Lnet/minecraft/client/entity/living/player/ClientPlayerEntity;FFFFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/PlayerRenderer;bindTexture(Lnet/minecraft/resource/Identifier;)V"))
     private Identifier veyra$captureTexture(Identifier texture) {

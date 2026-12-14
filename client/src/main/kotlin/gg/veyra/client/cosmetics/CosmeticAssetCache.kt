@@ -66,7 +66,6 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipFile
-import javax.imageio.ImageIO
 
 object CosmeticAssetCache {
     private val LOGGER = LogManager.getLogger()
@@ -792,7 +791,7 @@ object CosmeticAssetCache {
             ?: dir.resolve("asset.bin").toFile().takeIf { it.exists() }
             ?: return false
 
-        val image = runCatching { ImageIO.read(png) }.getOrNull()
+        val image = runCatching { readCosmeticImage(png) }.getOrNull()
         if (image == null) {
             LOGGER.warn("Failed to decode cape image for cosmetic {} from {}", id, png)
             return false
@@ -808,7 +807,7 @@ object CosmeticAssetCache {
         }
 
         val sheet = sheetFile?.let { file ->
-            runCatching { ImageIO.read(file) }.getOrNull().also {
+            runCatching { readCosmeticImage(file, image.width) }.getOrNull().also {
                 if (it == null) LOGGER.warn("Ignoring cape sheet {} for cosmetic {}: it could not be decoded", file, id)
             }
         }
@@ -871,7 +870,7 @@ object CosmeticAssetCache {
         val capeStem = cape.nameWithoutExtension.lowercase()
         val file = (glows.firstOrNull { it.second == capeStem } ?: glows.firstOrNull { it.second !in textures })?.first
             ?: return null
-        val glow = runCatching { ImageIO.read(file) }.getOrNull()
+        val glow = runCatching { readCosmeticImage(file, width, height) }.getOrNull()
         if (glow == null || glow.width != width || glow.height != height) {
             LOGGER.warn("Ignoring cape glow {} for cosmetic {}: it must decode to the {}x{} cape size", file, id, width, height)
             return null

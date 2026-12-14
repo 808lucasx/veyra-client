@@ -4,9 +4,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import org.polyfrost.plusrenderer.CosmeticAsset
 import gg.veyra.VeyraConstants
+import gg.veyra.client.cosmetics.CapeTimeline
 import gg.veyra.client.cosmetics.CosmeticRevision
 import gg.veyra.client.cosmetics.RetiredTextures
 import gg.veyra.client.cosmetics.colors.CosmeticPalettes
+import gg.veyra.client.cosmetics.assets.DiskAssetReader
 import gg.veyra.client.cosmetics.assets.MeshBundle
 import gg.veyra.client.cosmetics.assets.MeshBundles
 import gg.veyra.client.cosmetics.assets.detectVerticalTextureFrameCount
@@ -22,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import javax.imageio.ImageIO
+import gg.veyra.client.cosmetics.readCosmeticImage
 import kotlin.io.path.isRegularFile
 
 object PetAssets {
@@ -137,8 +139,12 @@ object PetAssets {
             val info = IntArray(CosmeticAsset.TEXTURE_INFO_INTS)
             val bytesNeeded = cosmetic.textureInfo(0, info)
             val width = info[CosmeticAsset.TEXTURE_WIDTH]
-            val height = info[CosmeticAsset.TEXTURE_HEIGHT]
-            val rgba = ByteArray(bytesNeeded)
+            val baseHeight = info[CosmeticAsset.TEXTURE_HEIGHT]
+            // The native pet decoder accepts only power-of-two textures up to 1024.
+            // A companion may carry a full sheet beside its single-frame base texture.
+            val sheet = if (info[CosmeticAsset.TEXTURE_INDEXED] == 0) readSheet(dir, width, baseHeight) else null
+            val height = sheet?.height ?: baseHeight
+            val rgba = sheet?.let { pixelsOf(it, false) } ?: ByteArray(bytesNeeded)
             val frames = model?.mesh?.let { detectVerticalTextureFrameCount(it.textureWidth, it.textureHeight, width, height).coerceAtLeast(1) }
                 ?: stripFrames(dir, width, height)
             val palette = meta.get("palette")?.takeIf { it.isJsonObject }?.asJsonObject
@@ -147,7 +153,7 @@ object PetAssets {
                 ?.map { slot -> slot.takeIf { it.isJsonObject }?.asJsonObject?.text("id").orEmpty() }
                 .orEmpty()
             val indexed = info[CosmeticAsset.TEXTURE_INDEXED] != 0
-            cosmetic.resolveTexture(0, CosmeticAsset.NO_COLORWAY, null, null, IntArray(2), rgba)
+            if (sheet == null) cosmetic.resolveTexture(0, CosmeticAsset.NO_COLORWAY, null, null, IntArray(2), rgba)
             val asset = PetAsset(
                 id = id,
                 revision = revision,
@@ -157,6 +163,9 @@ object PetAssets {
                 scale = scaleOf(id, pet),
                 anchor = pet.text("anchor"),
                 frames = frames,
+                textureTimeline = if (frames > 1) {
+                    CapeTimeline.forSheet(dir.resolve("skin.png").toFile(), width, height)?.takeIf { it.frames == frames }
+                } else null,
                 isAnimated = frames > 1 || meta.count("animations") > 0 || meta.count("controllers") > 0,
                 width = width,
                 height = height,
@@ -287,7 +296,7 @@ object PetAssets {
         ZipOutputStream(out).use { zip ->
             model?.writeTo(zip)
             for ((name, file) in files) {
-                if (name in dropped || model?.replaces(name) == true) continue
+                if (name == "skin.sheet" || name in dropped || model?.replaces(name) == true) continue
 
                 zip.putNextEntry(ZipEntry(name))
                 Files.copy(file, zip)
@@ -311,7 +320,7 @@ object PetAssets {
         val file = (layers.firstOrNull { (name, _) -> name.substringAfterLast('/').lowercase() == own } ?: layers.firstOrNull())
             ?.second ?: return null
         val image = try {
-            ImageIO.read(file.toFile())
+            readCosmeticImage(file.toFile(), width, height)
         } catch (ex: Exception) {
             LOGGER.warn("Could not read the glow layer {}", file, ex)
             null
@@ -320,13 +329,30 @@ object PetAssets {
             LOGGER.warn("Ignoring the glow layer {}: it is {}x{}, not {}x{}", file, image.width, image.height, width, height)
             return null
         }
+        return pixelsOf(image, PREMULTIPLIED_GLOW)
+    }
+
+    private fun readSheet(dir: Path, width: Int, frameHeight: Int): java.awt.image.BufferedImage? {
+        val path = dir.resolve("skin.sheet")
+        if (!path.isRegularFile()) return null
+        val (w, h) = DiskAssetReader.pngSize(path) ?: return null
+        if (width != w || h <= frameHeight || h > 16384 || w.toLong() * h > 4_000_000L) return null
+        if (stripFrames(dir, w, h) * frameHeight != h) return null
+        return runCatching {
+            readCosmeticImage(path.toFile(), w, h)
+        }.getOrNull()
+    }
+
+    private fun pixelsOf(image: java.awt.image.BufferedImage, premultiply: Boolean): ByteArray {
+        val width = image.width
+        val height = image.height
         val rgba = ByteArray(width * height * 4)
         for (y in 0 until height) {
             for (x in 0 until width) {
                 val argb = image.getRGB(x, y)
                 val alpha = argb ushr 24
                 val at = (y * width + x) * 4
-                val scale = if (PREMULTIPLIED_GLOW) alpha else 0xFF
+                val scale = if (premultiply) alpha else 0xFF
                 rgba[at] = (((argb shr 16) and 0xFF) * scale / 255).toByte()
                 rgba[at + 1] = (((argb shr 8) and 0xFF) * scale / 255).toByte()
                 rgba[at + 2] = ((argb and 0xFF) * scale / 255).toByte()

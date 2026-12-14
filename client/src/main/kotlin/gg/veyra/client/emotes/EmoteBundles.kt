@@ -271,7 +271,34 @@ internal object EmoteBundles {
     private fun stem(name: String): String =
         name.substringAfterLast('.').lowercase().filter { it.isLetterOrDigit() || it == '_' }.ifEmpty { KIND_EMOTE }
 
+    // Some original prop meshes reference vanilla textures. Resolve only the declared
+    // game resources, keeping their full UV regions out of the distributed artwork.
+    internal fun propAtlas(sheet: ByteArray, part: String): ByteArray {
+        val (paths, x) = when (part) {
+            "christmas_dog" -> listOf("entity/wolf/wolf") to 64
+            "christmas_snow" -> listOf("block/snow", "blocks/snow") to 32
+            "christmas_snowballs" -> listOf("block/snow", "blocks/snow") to 0
+            "christmas_ice" -> listOf("block/packed_ice", "blocks/ice_packed") to 0
+            else -> error("Unsupported vanilla prop")
+        }
+        val original = paths.firstNotNullOfOrNull { path ->
+            javaClass.getResourceAsStream("/assets/minecraft/textures/$path.png")?.use { javax.imageio.ImageIO.read(it) }
+        } ?: error("Missing game resource for $part")
+        val image = javax.imageio.ImageIO.read(sheet.inputStream())
+        val w = if (x == 64) 64 else 16
+        val h = if (x == 64) 32 else 16
+        require(image.width == if (x == 0) w else x * 2)
+        require(image.height == maxOf(x, h))
+        require(original.width == w && original.height == h)
+        image.setRGB(x, 0, w, h, original.getRGB(0, 0, w, h, null, 0, w), 0, w)
+        return ByteArrayOutputStream().also { javax.imageio.ImageIO.write(image, "png", it) }.toByteArray()
+    }
+
     private fun zip(dir: Path, model: MeshBundle?): ByteArray {
+        val part = dir.resolve("vanilla.prop").takeIf { Files.isRegularFile(it) }?.let {
+            require(Files.size(it) <= 64)
+            Files.readString(it).trim()
+        }
         val files = Files.walk(dir).use { paths ->
             paths.filter { it.isRegularFile() }
                 .map { dir.relativize(it).toString().replace('\\', '/') to it }
@@ -282,10 +309,12 @@ internal object EmoteBundles {
         ZipOutputStream(out).use { zip ->
             model?.writeTo(zip)
             for ((name, file) in files) {
-                if (model?.replaces(name) == true) continue
+                if (name == "vanilla.prop" || model?.replaces(name) == true) continue
                 zip.putNextEntry(ZipEntry(name))
 
-                Files.copy(file, zip)
+                if (name == "textures/props.png" && part != null) {
+                    zip.write(propAtlas(Files.readAllBytes(file), part))
+                } else Files.copy(file, zip)
                 zip.closeEntry()
             }
         }

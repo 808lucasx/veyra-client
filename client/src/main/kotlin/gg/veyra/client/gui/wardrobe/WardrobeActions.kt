@@ -253,21 +253,31 @@ internal fun emoteKeybindWarning(): String? = when {
 
 @Composable
 internal fun rememberCosmeticItems(refreshKey: Int): List<CosmeticUiItem> =
-    remember(refreshKey) { cosmeticItems() }
+    remember(refreshKey, CosmeticCatalog.version) { cosmeticItems() }
 
 internal fun List<CosmeticUiItem>.ownerOf(variantId: Int): CosmeticUiItem? =
     firstOrNull { item -> item.owned && (variantId in item.memberIds || item.variants.any { variantId in it.pieces }) }
 
 internal fun cosmeticItems(): List<CosmeticUiItem> {
-    val ownedIds = CosmeticCatalog.ownedIds()
-    val equippedBySlot = CosmeticCatalog.localEquipped().equipped
-    val equippedIds = equippedBySlot.values.toSet()
-    val selectedEmote = CosmeticCatalog.selectedEmoteId()
+    return wardrobeItems(
+        CosmeticCatalog.cosmeticGroupViews(), CosmeticCatalog.allEmoteDefinitions(),
+        CosmeticCatalog.ownedIds(), CosmeticCatalog.localEquipped().equipped.values.toSet(),
+        CosmeticCatalog.selectedEmoteId(),
+    )
+}
 
-    val groupItems = CosmeticCatalog.cosmeticGroupViews()
+internal fun wardrobeItems(
+    groups: List<CosmeticGroupView>,
+    emotes: Collection<CosmeticDefinition>,
+    ownedIds: Set<Int>,
+    equippedIds: Set<Int>,
+    selectedEmote: Int?,
+): List<CosmeticUiItem> {
+    val groupItems = groups
         .sortedWith(compareBy<CosmeticGroupView> { it.type.ordinal }.thenBy { it.groupId })
         .map { group ->
             val shown = lockerVariants(group, ownedIds, equippedIds)
+            val lunar = shown.variants.any { it.isSharedWardrobe() }
             val byLabel = variantsByLabel(shown)
             val chips = variantChips(byLabel)
             val equippedVariant = shown.variants.firstOrNull { it.id in equippedIds }
@@ -276,10 +286,10 @@ internal fun cosmeticItems(): List<CosmeticUiItem> {
             CosmeticUiItem(
                 groupId = group.groupId,
                 grouped = group.grouped,
-                shoulderPet = group.type == CosmeticType.Shoulder && shown.variants.any { it.isSharedWardrobe() },
+                lunar = lunar,
                 type = group.type,
                 name = group.name,
-                collection = "${group.type.displayName} Collection",
+                collection = if (lunar) "Lunar" else "${group.type.displayName} Collection",
                 owned = shown.variants.any { it.id in ownedIds },
                 equipped = equippedVariant != null,
                 variants = chips,
@@ -289,14 +299,16 @@ internal fun cosmeticItems(): List<CosmeticUiItem> {
             )
         }
 
-    val emoteItems = CosmeticCatalog.allEmoteDefinitions()
+    val emoteItems = emotes
         .sortedBy { it.id }
         .map { emote ->
+            val lunar = emote.isSharedWardrobe()
             CosmeticUiItem(
+                lunar = lunar,
                 groupId = emote.id,
                 type = CosmeticType.Emote,
                 name = emote.name,
-                collection = "${CosmeticType.Emote.displayName} Collection",
+                collection = if (lunar) "Lunar" else "${CosmeticType.Emote.displayName} Collection",
                 owned = emote.id in ownedIds,
                 equipped = selectedEmote == emote.id,
                 variants = listOf(CosmeticVariantUi(emote.id, emote.name)),

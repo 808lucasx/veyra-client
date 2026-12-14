@@ -255,7 +255,7 @@ object PlayerSignals {
     }
 
     private fun tick(record: PlayerSignalRecord, player: Player, level: ClientLevel) {
-        val elapsed = record.begin(player, level, player.tickCount, player.x, player.y, player.z, player.yRot)
+        val elapsed = record.begin(player, level, player.tickCount, player.x, player.y, player.z, player.yRot, player.yBodyRot)
         record.edges(player.hurtTime, player.deathTime, player.isSleeping)
         val feet = player.blockPosition()
         val inWater = player.isInWater
@@ -363,7 +363,7 @@ object PlayerSignals {
     }
 
     private fun tick(record: PlayerSignalRecord, player: PlayerEntity, world: ClientWorld) {
-        val elapsed = record.begin(player, world, player.ticks, player.x, player.y, player.z, player.yaw)
+        val elapsed = record.begin(player, world, player.ticks, player.x, player.y, player.z, player.yaw, player.bodyYaw)
         record.edges(player.damagedTimer, player.deathTicks, player.isSleeping)
         val inWater = player.isInWater
         val riding = player.isRiding

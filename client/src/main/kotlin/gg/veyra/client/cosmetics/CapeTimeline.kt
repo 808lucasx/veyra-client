@@ -4,7 +4,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
 
-/** Which frame of a cape sheet shows when, from the sheet's `.png.mcmeta`. */
+/** Frame order and timing of a vertical Minecraft texture sheet. */
 class CapeTimeline internal constructor(val frameWidth: Int, val frameHeight: Int, val frames: Int, private val order: IntArray, private val ends: LongArray) {
     fun frameAt(millis: Long): Int {
         val at = Math.floorMod(millis, ends.last())
@@ -12,7 +12,16 @@ class CapeTimeline internal constructor(val frameWidth: Int, val frameHeight: In
         return order[if (found >= 0) found else -found - 1]
     }
 
+    internal fun offsetAt(seconds: Double): Float = frameAt((seconds * 1000).toLong()).toFloat() / frames
+
     internal companion object {
+        /** Legacy wearables declare their exact frame dimensions beside the texture. */
+        fun forSheet(texture: File, width: Int, height: Int): CapeTimeline? {
+            val file = File(texture.parentFile, texture.name + SUFFIX)
+            if (!file.isFile) return null
+            return runCatching { read(file, width, height) }.getOrNull()?.takeIf { it.frames > 1 }
+        }
+
         private const val SUFFIX = ".mcmeta"
         private const val MAX_BYTES = 256L * 1024
         private const val MAX_STEPS = 4096
@@ -37,10 +46,11 @@ class CapeTimeline internal constructor(val frameWidth: Int, val frameHeight: In
             require(frameHeight > 0 && height % frameHeight == 0) { "$height pixels is not a whole number of $frameHeight pixel frames" }
             val frames = height / frameHeight
             val ticks = ticks(animation.get("frametime")?.asInt ?: 1)
-            val steps = animation.get("frames")?.asJsonArray?.map { step ->
+            val listed = animation.get("frames")?.asJsonArray?.takeIf { it.size() > 0 }
+            require(frames > 0 && (listed?.size() ?: frames) <= MAX_STEPS) { "invalid animation frame count" }
+            val steps = listed?.map { step ->
                 if (step is JsonObject) step.get("index").asInt to (step.get("time")?.asInt?.let(::ticks) ?: ticks) else step.asInt to ticks
-            }?.takeIf { it.isNotEmpty() } ?: (0 until frames).map { it to ticks }
-            require(steps.size <= MAX_STEPS) { "it lists more than $MAX_STEPS frames" }
+            } ?: (0 until frames).map { it to ticks }
             require(steps.all { it.first in 0 until frames }) { "it lists a frame the sheet doesn't have" }
             var end = 0L
             val ends = LongArray(steps.size) {

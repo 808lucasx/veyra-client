@@ -348,12 +348,13 @@ object CosmeticRenderer {
         val colors = if (owner != null) CosmeticColors.get(owner, cosmetic.cosmeticId, wearer.preview) else null
         if (owner != null && cosmetic.scene.hasEffects) cosmetic.scene.paint(wearer.id, cosmetic.colorway, colors)
         val bits = if (equipped) events or CosmeticEquips.events(wearer, cosmetic) else events
-        val row = cosmetic.scene.add(wearer, playerModel, renderContext, backOffset, bits, root, collect)
+        val scene = cosmetic.scene.movingAt(renderContext.signals.query(PlayerSignals.GROUND_SPEED))
+        val row = scene.add(wearer, playerModel, renderContext, backOffset, bits, root, collect)
         if (row < 0 || collect) return null
         val texture = texture(wearer, cosmetic, colors)
         val draw = obtainDraw()
         draw.texture = texture
-        draw.scene = cosmetic.scene
+        draw.scene = scene
         draw.frame = CosmeticWearers.frame
         draw.row = row
         draw.color = tint ?: -1

@@ -3,6 +3,7 @@ package gg.veyra.client.cosmetics.assets
 import net.minecraft.resources.Identifier
 import org.polyfrost.plusrenderer.CosmeticAsset
 import gg.veyra.VeyraConstants
+import gg.veyra.client.cosmetics.CapeTimeline
 import gg.veyra.client.cosmetics.CosmeticCatalog
 import gg.veyra.client.cosmetics.LocalWardrobe
 import gg.veyra.client.cosmetics.isSharedWardrobe
@@ -59,6 +60,8 @@ internal object AttachedCosmeticParser {
             }
             CosmeticBundles.Worn.Legacy -> Unit
         }
+        val lunar = runCatching { gg.veyra.client.lunar.LunarPose.find(hash) }
+            .onFailure { logger.warn("Could not load original controllers for {}", cosmeticId, it) }.getOrNull()
         val geometryAsset = DiskAssetReader.findFirst(root) { path ->
             path.endsWith(".geo.json") && !path.endsWith("player.geo.json")
         }
@@ -86,7 +89,9 @@ internal object AttachedCosmeticParser {
         val scene = try {
             // plusrenderer attaches unparented Blockbench exports to the slot's body part and reads sheets off the PNG's size
             val (width, height) = DiskAssetReader.pngSize(textureFile) ?: (0 to 0)
-            CosmeticScene(geometryAsset?.readText() ?: model!!.mesh.geometry, slot, anchor?.serializedName, width, height, scale, model?.mesh)
+            CosmeticScene(lunar?.geometry ?: geometryAsset?.readText() ?: model!!.mesh.geometry, slot, anchor?.serializedName, width, height, scale, model?.mesh, lunar).also {
+                it.textureTimeline = CapeTimeline.forSheet(textureFile.toFile(), width, height)
+            }
         } catch (ex: Exception) {
             logger.error("Failed to load attached cosmetic {}", cosmeticId, ex)
             bundleFailure()
@@ -105,7 +110,19 @@ internal object AttachedCosmeticParser {
                 bundleFailure()
                 return null
             }
-            findAnimation(root, skipLayout = model != null)?.let { animate(scene, it, cosmeticId) }
+            if (lunar == null) findAnimation(root, skipLayout = model != null)?.let { animate(scene, it, cosmeticId) }
+
+            val walk = root.resolve("walk.motion").toFile()
+            if (lunar == null && walk.isFile && walk.length() in 1..262144L) {
+                try {
+                    walk.bufferedReader().use { reader ->
+                        val threshold = reader.readLine().toFloat()
+                        scene.loadWalk(reader.readText(), threshold)
+                    }
+                } catch (ex: Exception) {
+                    logger.warn("Ignoring invalid walk cycle for cosmetic {}", cosmeticId, ex)
+                }
+            }
 
             val texture = RemoteTextures.stagePng(Identifier.fromNamespaceAndPath(VeyraConstants.ID, "$prefix/texture"), textureFile)
             ParsedAttachedCosmetic(

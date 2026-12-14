@@ -431,7 +431,12 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
         val frames = asset.frames
         val vScale = 1f / frames
         val animated = frames > 1 && VeyraCosmeticsConfig.cosmeticMotion != CosmeticMotion.OFF
-        val strip = if (animated) (floor(clock / STRIP_FRAME_SECONDS).toLong() % frames).toFloat() / frames else 0f
+        val strip = when {
+            !animated -> 0f
+            VeyraCosmeticsConfig.cosmeticMotion == CosmeticMotion.FULL && asset.textureTimeline != null ->
+                asset.textureTimeline.offsetAt(clock)
+            else -> (floor(clock / STRIP_FRAME_SECONDS).toLong() % frames).toFloat() / frames
+        }
         val offsets = at + runsAt
         var current = -1
         var b = 0

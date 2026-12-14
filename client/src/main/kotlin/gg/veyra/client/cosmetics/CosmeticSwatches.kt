@@ -17,7 +17,6 @@ import gg.veyra.client.network.http.responses.CosmeticType
 import gg.veyra.client.utils.runSuspendCatching
 import java.awt.image.BufferedImage
 import java.util.concurrent.ConcurrentHashMap
-import javax.imageio.ImageIO
 
 sealed interface SwatchArt {
     data class Picture(val bitmap: ImageBitmap) : SwatchArt
@@ -74,7 +73,7 @@ object CosmeticSwatches {
     private fun build(id: Int): SwatchArt? {
         val definition = CosmeticCatalog.getCosmeticDefinition(id) ?: return null
         val file = CosmeticAssetCache.primaryTextureFile(id) ?: return null
-        val image = ImageIO.read(file) ?: return null
+        val image = readCosmeticImage(file) ?: return null
         return if (definition.type == CosmeticType.Cape) {
             capeFront(image)?.let { SwatchArt.Picture(PolyBitmap.fromAwt(it).asComposeImageBitmap()) }
         } else {

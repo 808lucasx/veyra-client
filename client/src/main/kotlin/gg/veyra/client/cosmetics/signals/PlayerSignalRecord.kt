@@ -32,6 +32,16 @@ class PlayerSignalRecord internal constructor() {
     private var jumpY = 0.0
     private var jumpGrounded = false
     private var jumpRising = false
+    internal var bodyYaw = 0f
+        private set
+    internal var lateral = 0f
+        private set
+    internal var forward = 0f
+        private set
+    private var prevLateral = 0f
+    private var prevForward = 0f
+    private var curLateral = 0f
+    private var curForward = 0f
     private var prevGround = 0f
     private var curGround = 0f
     private var prevVertical = 0f
@@ -105,7 +115,8 @@ class PlayerSignalRecord internal constructor() {
 
     internal fun isTracking(entity: Any, tick: Int): Boolean = entityRef?.get() === entity && this.tick == tick
 
-    internal fun begin(entity: Any, level: Any, tick: Int, x: Double, y: Double, z: Double, yaw: Float): Int {
+    internal fun begin(entity: Any, level: Any, tick: Int, x: Double, y: Double, z: Double, yaw: Float, facing: Float = yaw): Int {
+        bodyYaw = facing
         val fresh = entityRef?.get() !== entity
         val previousLevel = levelRef?.get()
         val changedLevel = previousLevel != null && previousLevel !== level
@@ -132,6 +143,10 @@ class PlayerSignalRecord internal constructor() {
         }
         this.tick = tick
 
+        prevLateral = if (elapsed == 0) 0f else curLateral
+        prevForward = if (elapsed == 0) 0f else curForward
+        curLateral = 0f
+        curForward = 0f
         var horizontal = 0f
         var vertical = 0f
         var yawSpeed = 0f
@@ -140,6 +155,11 @@ class PlayerSignalRecord internal constructor() {
             val dz = z - lastZ
             val perSecond = PlayerSignals.TICKS_PER_SECOND / elapsed
             horizontal = (sqrt(dx * dx + dz * dz) * perSecond).toFloat()
+            val radians = Math.toRadians(facing.toDouble())
+            val sin = Math.sin(radians)
+            val cos = Math.cos(radians)
+            curLateral = ((dx * cos + dz * sin) * perSecond).toFloat()
+            curForward = ((dz * cos - dx * sin) * perSecond).toFloat()
             vertical = ((y - lastY) * perSecond).toFloat()
             yawSpeed = (wrapDegrees(yaw - lastYaw) * perSecond).toFloat()
             speeds[speedIndex] = horizontal
@@ -222,6 +242,8 @@ class PlayerSignalRecord internal constructor() {
 
     internal fun interpolate(partialTick: Float) {
         val t = partialTick.coerceIn(0f, 1f)
+        lateral = prevLateral + (curLateral - prevLateral) * t
+        forward = prevForward + (curForward - prevForward) * t
         values[PlayerSignals.GROUND_SPEED] = prevGround + (curGround - prevGround) * t
         values[PlayerSignals.VERTICAL_SPEED] = prevVertical + (curVertical - prevVertical) * t
         values[PlayerSignals.YAW_SPEED] = prevYawSpeed + (curYawSpeed - prevYawSpeed) * t

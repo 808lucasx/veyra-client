@@ -125,7 +125,8 @@ internal fun buildWardrobeEntries(
 ): List<WardrobeEntry> {
     val needle = query.trim()
     fun matches(name: String) = needle.isEmpty() || name.contains(needle, ignoreCase = true)
-    fun owned(type: CosmeticType) = items.filter { it.owned && it.inCategory(type) && matches(it.name) }
+    // Each owned entry must have a unique lazy-grid key in this combined list.
+    fun owned(type: CosmeticType) = items.filter { it.owned && it.category == type && it.matchesSearch(needle) }
     fun shop(type: CosmeticType) = store.byType[type].orEmpty()
         .filter { !it.fullyOwned(ownedIds) && matches(it.name) }
         .sortedFor(sort)
@@ -221,6 +222,8 @@ internal fun buildWardrobeEntries(
             }
         }
 
+        WardrobeSection.Lunar -> entries += lunarEntries(items, needle)
+
         WardrobeSection.Emotes -> {
             if (emoteKeybindWarning != null) {
                 entries += WardrobeEntry.Banner("emote-keybind", emoteKeybindWarning, "View keybinds")
@@ -275,6 +278,25 @@ internal fun buildWardrobeEntries(
         }
     }
     return entries
+}
+
+internal fun lunarEntries(items: List<CosmeticUiItem>, query: String): List<WardrobeEntry> {
+    val groups = items.asSequence().filter { it.lunar && it.owned && it.matchesSearch(query) }.groupBy { it.category }
+    val priority = listOf(CosmeticType.Pet, CosmeticType.Aura, CosmeticType.Emote)
+    return buildList {
+        for (type in priority + (groups.keys - priority)) {
+            val pieces = groups[type] ?: continue
+            val label = when (type) {
+                CosmeticType.Pet -> "Pets"
+                CosmeticType.Aura -> "Auras"
+                CosmeticType.Emote -> "Emotes"
+                else -> type.displayName
+            }
+            add(WardrobeEntry.Divider("$label (${pieces.size})", anchor = true))
+            pieces.sortedBy { it.name.lowercase() }.mapTo(this) { WardrobeEntry.Owned(it) }
+        }
+        if (isEmpty()) add(WardrobeEntry.Note("lunar", if (query.isBlank()) "No Lunar items loaded. Refresh the wardrobe." else "No matching Lunar items."))
+    }
 }
 
 internal class BonusPiece(

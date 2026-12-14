@@ -13,6 +13,21 @@ import gg.veyra.client.network.http.responses.BodySlot
 
 class CosmeticSceneTest {
     @Test
+    fun `a walking pet leaves an idle wearer's scene alone`() {
+        val pet = scene(CUBE, imageHeight = 16)
+        try {
+            pet.loadWalk("""{"format_version":"1.8.0","animations":{"walk":{"loop":true,"bones":{"cube":{"position":[0,"query.local_x_velocity_smoothed",0]}}}}}""", 1.3f)
+            val walking = pet.movingAt(4f)
+            assertNotSame(pet, walking)
+            assertSame(pet, pet.movingAt(0f))
+            assertSame(walking, pet.movingAt(3f))
+            assertSame(pet, pet.movingAt(Float.NaN))
+        } finally {
+            pet.close()
+        }
+    }
+
+    @Test
     fun `a texture sheet animates a cosmetic and a single texture doesn't`() {
         assertTrue(scene(CUBE, imageHeight = 48).isAnimated, "three stacked 16x16 frames")
         assertFalse(scene(CUBE, imageHeight = 16).isAnimated)
