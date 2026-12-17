@@ -15,6 +15,7 @@ out/
 node_modules/
 __pycache__/
 run/
+!launcher/packages/veyra_cli/src/run/
 # secrets
 .env
 .env.*
