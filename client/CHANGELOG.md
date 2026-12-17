@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cosmetic animations can read walk distance, walk speed and head rotation
 
 ### Changed
+- In-game notifications use a smaller Veyra card that slides in from the edge, with a coloured badge, a countdown strip and a size that suits the window at any GUI scale
 - Includes everything from PolyPlus 2.6.3 to 2.7.1, listed below
 - Minecraft 26.4 uses the official port, so nameplate effects and the lobby terrain wave work there
 

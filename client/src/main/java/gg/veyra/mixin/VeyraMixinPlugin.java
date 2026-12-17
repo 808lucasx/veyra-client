@@ -57,6 +57,7 @@ public class VeyraMixinPlugin extends ConstraintsMixinPlugin {
         gate("argentum.MixinCeleritasBlockEntityLobby", ARGENTUM, CELERITAS);
         gate("argentum.MixinCeleritasShaderChunkRendererLobby", ARGENTUM, CELERITAS);
         gate("argentum.MixinCeleritasShaderLoaderLobby", ARGENTUM, CELERITAS);
+        targets("oneconfig.MixinNotificationsRenderer", "runtime", "()Lorg/polyfrost/compose/runtime/PolyComposeRuntime;");
     }
 
     private static void tested(String mod, String... versions) {

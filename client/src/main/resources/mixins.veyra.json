@@ -536,6 +536,7 @@
     //"compat.oneconfig.MixinComposeScreen",
     "compat.oneconfig.MixinEventManager",
     "compat.oneconfig.MixinExternalSounds",
+    "compat.oneconfig.MixinNotificationsRenderer",
     "compat.oneconfig.MixinUiSounds",
     "compat.oneconfig.MixinGlHost",
     "compat.polyblur.MixinPolyBlurConfigLobby",
