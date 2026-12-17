@@ -11,7 +11,19 @@ import gg.veyra.client.VeyraClient
 import gg.veyra.client.gui.pausescreen.PausePlatform
 import gg.veyra.client.utils.ClientPlatform
 import gg.veyra.client.VeyraScreensConfig
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import gg.veyra.client.gui.preview.PlayerPreviewRenderer
+import gg.veyra.client.gui.preview.PlayerPreviewSource
+import gg.veyra.client.gui.preview.PreviewEmote
+import gg.veyra.client.gui.wardrobe.PreviewFraming
+import gg.veyra.client.gui.wardrobe.cosmeticPreviewFraming
+import gg.veyra.client.gui.wardrobe.fit
+import gg.veyra.client.gui.wardrobe.needsLivePreview
+import gg.veyra.client.gui.wardrobe.outfitPreviewSource
+import java.awt.image.BufferedImage
 import java.io.File
+import javax.imageio.ImageIO
 
 //? if > 1.8.9 {
 import net.minecraft.client.KeyMapping
@@ -56,7 +68,7 @@ object DevCosmeticCheck {
     private fun tick() {
         val player = Minecraft.getInstance().player
         if (player == null) {
-            enterWorld()
+            if (inMenu()) step() else enterWorld()
             return
         }
         for (name in held) press(name, true)
@@ -70,9 +82,20 @@ object DevCosmeticCheck {
             player.pitch = pitch
             *///?}
         }
+        step()
+    }
+
+    /** Whether the steps before "world" are still running, which happens on the title screen. */
+    private fun inMenu(): Boolean {
+        val world = steps.indexOfFirst { it[0] == "world" }
+        return next <= world
+    }
+
+    private fun step() {
         if (loading || next >= steps.size) return
         if (wait > 0) {
             wait--
+            previewing?.invoke()
             return
         }
         val step = steps[next++]
@@ -90,6 +113,9 @@ object DevCosmeticCheck {
             "release" -> if (held.remove(step[1])) press(step[1], false)
             "look" -> facing = floatArrayOf(step[1].toFloat(), step[2].toFloat())
             "shot" -> shoot(step[1])
+            "preview" -> preview(step[1], step[2].toFloat(), step.getOrNull(3))
+            "card" -> card(step[1], step.getOrNull(2) == "panel")
+            "world" -> wait = SETTLE_TICKS
             "quit" -> Minecraft.getInstance().stop()
             else -> LOGGER.error("Unknown step {}", step[0])
         }
@@ -198,6 +224,56 @@ object DevCosmeticCheck {
         wait = maxOf(wait, SHOT_TICKS)
     }
 
+    private var previewing: (() -> Unit)? = null
+
+    /** Saves the player as the wardrobe previews it, turned by [yaw] and playing the [emote] bundle for [PREVIEW_TICKS]. */
+    private fun preview(name: String, yaw: Float, emote: String?) {
+        val played = emote?.let { DevBundles.get(it) }?.let { PreviewEmote(it.definition.id) }
+        take(name, (outfit() as PlayerPreviewSource.Override).copy(emote = played), yaw, 0.4f, 0.5f)
+    }
+
+    /** Saves the last bundle as its card in the wardrobe shows it, or as the large preview does. */
+    private fun card(name: String, panel: Boolean) {
+        val type = DevBundles.loadedNames().lastOrNull()?.let(DevBundles::get)?.definition?.type ?: return
+        val source = outfit()
+        val began = System.nanoTime()
+        val card = cosmeticPreviewFraming(type, source)
+        val took = (System.nanoTime() - began) / 1_000_000f
+        val framing = if (panel) PreviewFraming(card.yawDeg, 0.5f, 0.5f).fit(source, player = true) else card
+        LOGGER.info("CARD {} live {}, framed in {} ms", name, needsLivePreview(type, source), took)
+        take(name, source, framing.yawDeg, framing.modelScale, framing.verticalAnchor)
+    }
+
+    private fun outfit(): PlayerPreviewSource {
+        val worn = DevBundles.loadedNames().mapNotNull(DevBundles::get).mapNotNull { bundle -> bundle.slot?.let { it to bundle.definition.id } }
+        return outfitPreviewSource(worn.toMap(), null)
+    }
+
+    private fun take(name: String, source: PlayerPreviewSource, yaw: Float, scale: Float, anchor: Float) {
+        PlayerPreviewRenderer.retain(name)
+        wait = PREVIEW_TICKS
+        previewing = {
+            val image = PlayerPreviewRenderer.capture(source, yaw, 0f, PREVIEW_SIZE, PREVIEW_SIZE, scale, anchor, name)
+            if (wait == 0) {
+                previewing = null
+                PlayerPreviewRenderer.release(name)
+                if (image == null) {
+                    LOGGER.error("NO PREVIEW {}", name)
+                } else {
+                    val pixels = image.toPixelMap()
+                    val out = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_ARGB)
+                    for (y in 0 until image.height) for (x in 0 until image.width) out.setRGB(x, y, pixels[x, y].toArgb())
+                    val file = File(gameDir, "screenshots/preview_$name.png")
+                    file.parentFile.mkdirs()
+                    ImageIO.write(out, "png", file)
+                    LOGGER.info("SHOT {} {}", name, file.name)
+                }
+            }
+        }
+    }
+
+    private const val PREVIEW_TICKS = 40
+    private const val PREVIEW_SIZE = 512
     private const val SHOT_TICKS = 25
 
     private fun shots(): Set<File> = File(gameDir, "screenshots").listFiles()?.toSet().orEmpty()

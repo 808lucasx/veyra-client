@@ -13,6 +13,7 @@ The [root license](LICENSE) contains the GPL v3 text. Both server directories in
 
 ## Other contributions
 
+- The mod’s particle engine is a port of the Bedrock particles in McHorse’s [Blockbuster](https://github.com/mchorse/blockbuster) and [Emoticons](https://github.com/mchorse/emoticons) (GNU GPL v3), with math from [McLib](https://github.com/mchorse/mclib) (MIT).
 - The launcher’s [attribution file](launcher/ATTRIBUTION.md) preserves the original copyright notices, library credits and branding terms.
 - Some [launcher metadata](backend/static/launcher/) was adapted from Polyfrost’s [DataStorageV2](https://github.com/Polyfrost/DataStorageV2).
 - The [Veyra icon generator](launcher/tools/GenerateIcons.java) produces the artwork used across the launcher, mod and website.

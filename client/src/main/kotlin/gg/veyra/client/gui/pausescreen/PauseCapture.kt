@@ -1,8 +1,5 @@
 package gg.veyra.client.gui.pausescreen
 
-//? if > 1.8.9
-import gg.veyra.client.utils.shown
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +27,9 @@ import org.polyfrost.compose.render.PolyBitmap
 import gg.veyra.mixin.client.access.AbstractWidgetAccessor
 import gg.veyra.mixin.client.access.ButtonAccessor
 import gg.veyra.mixin.client.access.ImageButtonAccessor
+//? if >= 26.4 {
+/*import net.minecraft.client.gui.screens.reporting.DraftIconButton
+*///?} else
 import gg.veyra.mixin.client.access.PauseScreenAccessor
 import gg.veyra.mixin.client.access.SpriteIconButtonAccessor
 import gg.veyra.mixin.client.access.TooltipAccessor
@@ -60,6 +60,12 @@ internal class PauseEntry(
             enabled == other.enabled && tooltip == other.tooltip && sprite === other.sprite
 }
 
+object PauseCaptureInit {
+    @JvmStatic
+    var running = false
+        internal set
+}
+
 internal class PauseCapture(private val vanilla: PauseScreen) {
     var entries by mutableStateOf<List<PauseEntry>>(emptyList())
         private set
@@ -79,11 +85,16 @@ internal class PauseCapture(private val vanilla: PauseScreen) {
     val more: List<PauseEntry> get() = entries.filter { it.slot == PauseSlot.MORE }
 
     fun sync(width: Int, height: Int) {
-        //? if >= 1.21.11 {
-        vanilla.init(width, height)
-        //?} else {
-        /*vanilla.init(Minecraft.getInstance(), width, height)
-        *///?}
+        PauseCaptureInit.running = true
+        try {
+            //? if >= 1.21.11 {
+            vanilla.init(width, height)
+            //?} else {
+            /*vanilla.init(Minecraft.getInstance(), width, height)
+            *///?}
+        } finally {
+            PauseCaptureInit.running = false
+        }
         ReplayProviders.available.forEach { runCatching { it.detachPauseOverlay(vanilla) } }
         store(read())
     }
@@ -119,7 +130,8 @@ internal class PauseCapture(private val vanilla: PauseScreen) {
 
     //? if > 1.8.9 {
     private fun read(): List<PauseEntry> {
-        val shown = vanilla.children().filterIsInstance<AbstractWidget>().filter { it.shown && !PauseMenuPanel.drawnElsewhere(it) && !shownAsRecording(it) && !isWorldOptions(it) }
+        //~ if >= 26.4 'it.visible' -> 'it.isVisible'
+        val shown = vanilla.children().filterIsInstance<AbstractWidget>().filter { it.visible && !PauseMenuPanel.drawnElsewhere(it) && !shownAsRecording(it) && !isWorldOptions(it) }
         val mirrored = shown.filter(::mirrorable).distinctBy(::stackKey)
         uncaptured = shown.count { !mirrorable(it) && it !is AbstractStringWidget }
         val resolved = mirrored.map { it to slotOf(it) }.toMutableList()
@@ -144,7 +156,8 @@ internal class PauseCapture(private val vanilla: PauseScreen) {
 
     private fun tooltipKey(widget: AbstractWidget): String? {
         val tooltip = (widget as AbstractWidgetAccessor).`veyra$tooltip`().get() ?: return null
-        return (gg.veyra.client.utils.tooltipMessage(tooltip).contents as? TranslatableContents)?.key
+        //~ if >= 26.4 '`veyra$message`().contents' -> '`veyra$messages`().firstOrNull()?.contents'
+        return ((tooltip as TooltipAccessor).`veyra$message`().contents as? TranslatableContents)?.key
     }
 
     private fun mirrorable(widget: AbstractWidget): Boolean =
@@ -163,11 +176,8 @@ internal class PauseCapture(private val vanilla: PauseScreen) {
     private class Slotted(val slot: PauseSlot, val group: String, val glyph: String)
 
     private fun slotOf(widget: AbstractWidget): Slotted {
-        //? if >= 26.4 {
-        /*if (widget is net.minecraft.client.gui.screens.reporting.DraftIconButton) return Slotted(PauseSlot.QUIT, GROUP_GAME, GLYPH_LEAVE)
-        *///?} else {
+        //~ if >= 26.4 'widget === (vanilla as PauseScreenAccessor).`veyra$disconnectButton`()' -> 'widget is DraftIconButton'
         if (widget === (vanilla as PauseScreenAccessor).`veyra$disconnectButton`()) return Slotted(PauseSlot.QUIT, GROUP_GAME, GLYPH_LEAVE)
-        //?}
         val key = (widget.message.contents as? TranslatableContents)?.key
         return when (key) {
             "menu.returnToGame" -> Slotted(PauseSlot.RESUME, GROUP_GAME, GLYPH_ROW)
@@ -217,9 +227,8 @@ internal class PauseCapture(private val vanilla: PauseScreen) {
         when (widget) {
             is SpriteIconButton -> {
                 val access = widget as SpriteIconButtonAccessor
-                //? if >= 26.4 {
-                /*access.`veyra$scaledSprite`()?.sprites()?.get(widget.isActive, false)
-                *///?} elif >= 1.21.9 {
+                //? if >= 1.21.9 {
+                //~ if >= 26.4 '`veyra$sprite`()?.get(' -> '`veyra$sprite`()?.sprites()?.get('
                 access.`veyra$sprite`()?.get(widget.isActive, false)
                 //?} else {
                 /*access.`veyra$sprite`()

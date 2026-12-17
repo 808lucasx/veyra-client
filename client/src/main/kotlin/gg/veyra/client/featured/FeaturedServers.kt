@@ -4,6 +4,7 @@ import gg.veyra.libs.ktor.client.request.get
 import gg.veyra.libs.ktor.client.statement.bodyAsText
 import net.fabricmc.loader.api.FabricLoader
 import org.apache.logging.log4j.LogManager
+import gg.veyra.VeyraConstants
 import gg.veyra.client.VeyraClient
 import gg.veyra.privacy.PrivacyConsent
 import java.io.File
@@ -90,7 +91,7 @@ object FeaturedServers {
             try {
                 val body = fetchCatalogBody()
                 require(body.toByteArray(Charsets.UTF_8).size <= MAX_CATALOG_BYTES) { "catalog exceeds 1 MiB" }
-                val decoded = FeaturedServerCatalogCodec.decode(body)
+                val decoded = FeaturedServerCatalogCodec.decode(body, VeyraConstants.MINECRAFT_VERSION)
                 decoded.warnings.forEach { logger.warn(it) }
                 val fetchedAt = System.currentTimeMillis()
                 val snapshot = synchronized(lock) {
@@ -137,14 +138,14 @@ object FeaturedServers {
 
     @JvmStatic
     @JvmOverloads
-    fun dismissMultiplayer(campaignId: String, force: Boolean = false) {
-        if (campaignId.isBlank()) return
+    fun dismissMultiplayer(dismissalKey: String, force: Boolean = false) {
+        if (dismissalKey.isBlank()) return
         ensureLoaded()
         val snapshot = synchronized(lock) {
             val current = committed
-            if (campaignId in current.multiplayerDismissedCampaignIds) return
-            if (!force && !current.isMultiplayerDismissible(campaignId)) return
-            val multiplayerDismissed = current.multiplayerDismissedCampaignIds + campaignId
+            if (dismissalKey in current.multiplayerDismissedCampaignIds) return
+            if (!force && !current.isMultiplayerDismissible(dismissalKey)) return
+            val multiplayerDismissed = current.multiplayerDismissedCampaignIds + dismissalKey
             val next = commitLocked(
                 current.servers,
                 current.expiresAtMillis,
@@ -158,13 +159,13 @@ object FeaturedServers {
     }
 
     @JvmStatic
-    fun restoreMultiplayer(campaignId: String) {
-        if (campaignId.isBlank()) return
+    fun restoreMultiplayer(dismissalKey: String) {
+        if (dismissalKey.isBlank()) return
         ensureLoaded()
         val snapshot = synchronized(lock) {
             val current = committed
-            if (campaignId !in current.multiplayerDismissedCampaignIds) return
-            val multiplayerDismissed = current.multiplayerDismissedCampaignIds - campaignId
+            if (dismissalKey !in current.multiplayerDismissedCampaignIds) return
+            val multiplayerDismissed = current.multiplayerDismissedCampaignIds - dismissalKey
             val next = commitLocked(
                 current.servers,
                 current.expiresAtMillis,
@@ -181,13 +182,15 @@ object FeaturedServers {
     fun isMultiplayerRestorable(server: FeaturedServer): Boolean = snapshot().isMultiplayerRestorable(server)
 
     @JvmStatic
+    fun isMultiplayerDismissible(dismissalKey: String): Boolean = snapshot().isMultiplayerDismissible(dismissalKey)
+
+    @JvmStatic
     fun dismissMultiplayerByAddress(address: String) {
         if (address.isBlank()) return
         val normalized = normalizeServerAddress(address)
-        val campaign = snapshot().visibleServers()
-            .firstOrNull { normalizeServerAddress(it.address) == normalized }
-            ?.featured ?: return
-        dismissMultiplayer(campaign.campaignId, force = true)
+        val server = snapshot().visibleServers()
+            .firstOrNull { normalizeServerAddress(it.address) == normalized } ?: return
+        dismissMultiplayer(server.dismissalKey, force = true)
     }
 
     @JvmStatic
@@ -237,7 +240,7 @@ object FeaturedServers {
         }.getOrNull() ?: return
         val expiresAt = FeaturedServerCachePolicy.expiresAt(envelope.fetchedAtMillis)
         if (!FeaturedServerCachePolicy.isFresh(envelope.fetchedAtMillis, System.currentTimeMillis())) return
-        val decoded = runCatching { FeaturedServerCatalogCodec.decode(envelope.body) }
+        val decoded = runCatching { FeaturedServerCatalogCodec.decode(envelope.body, VeyraConstants.MINECRAFT_VERSION) }
             .onFailure { logger.warn("Ignoring invalid featured-server cache", it) }
             .getOrNull() ?: return
         decoded.warnings.forEach { logger.warn(it) }

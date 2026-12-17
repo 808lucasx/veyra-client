@@ -1,5 +1,6 @@
 package gg.veyra.client.pets
 
+import net.minecraft.resources.Identifier
 import net.minecraft.client.multiplayer.ClientLevel
 import gg.veyra.client.cosmetics.render.WearerJumps
 import gg.veyra.client.cosmetics.signals.PlayerSignalRecord
@@ -17,6 +18,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal class PetOwner {
+    var skin: Identifier? = null
     var x = 0.0
     var y = 0.0
     var z = 0.0

@@ -14,42 +14,44 @@ import net.minecraft.resources.Identifier
 import java.util.function.Supplier
 
 /**
- * 26.4 dropped vanilla's DynamicTexture for texture providers. This keeps its shape (an image the
- * caller edits, then uploads) so the rest of the client registers and releases textures as before.
+ * Stands in for vanilla's `DynamicTexture`, which 26.4 removed: a GPU texture backed by a CPU-side image that
+ * [upload] copies over. It owns [pixels] and closes them with itself.
  */
-class DynamicTexture(label: Supplier<String>, image: NativeImage) : AutoCloseable {
-    private var image: NativeImage? = image
-    private var resources: TextureResources? = TextureResources.from2dImage(label, image)
+class DynamicTexture(label: Supplier<String>, val pixels: NativeImage) : TextureHandle, AutoCloseable {
+    private val resources = TextureResources.from2dImage(label, pixels)
 
-    val pixels: NativeImage get() = checkNotNull(image) { "texture is closed" }
-    val texture: GpuTexture get() = handle().texture()
-    val textureView: GpuTextureView get() = handle().textureView()
-    val sampler: GpuSampler get() = handle().sampler()
+    val texture: GpuTexture get() = resources.texture
 
-    internal fun handle(): TextureResources = checkNotNull(resources) { "texture is closed" }
+    override fun textureView(): GpuTextureView = resources.textureView
+
+    override fun sampler(): GpuSampler = resources.sampler
 
     fun upload() {
-        val target = resources ?: return
-        image?.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), target.texture())
+        pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), resources.texture)
     }
 
     override fun close() {
-        resources?.close()
-        resources = null
-        image?.close()
-        image = null
+        pixels.close()
+        resources.close()
+    }
+
+    companion object {
+        // 26.4's TextureManager no longer closes what it was handed, so registered textures are tracked to close on release
+        private val registered = HashMap<Identifier, DynamicTexture>()
+
+        internal fun register(id: Identifier, texture: DynamicTexture) {
+            registered.put(id, texture)?.takeIf { it !== texture }?.close()
+        }
+
+        @JvmStatic
+        fun released(id: Identifier) {
+            registered.remove(id)?.close()
+        }
     }
 }
 
-/** Vanilla never frees an external texture on release; this provider hands it back to its owner. */
-private class OwnedTextureProvider(private val owner: DynamicTexture) : ExternalTextureProvider(owner.handle()) {
-    override fun releaseTexture(texture: TextureHandle) = owner.close()
-}
-
-/** Registers [texture] under [id]; [TextureManager.release] closes it again. */
 fun TextureManager.register(id: Identifier, texture: DynamicTexture) {
-    registerProvider(id, OwnedTextureProvider(texture))
-    // load it now: vanilla only releases textures that were loaded
-    getTexture(id)
+    registerProvider(id, ExternalTextureProvider(texture) { selfId, dir -> texture.pixels.writeToFile(dir.resolve(selfId.toDebugFileName() + ".png")) })
+    DynamicTexture.register(id, texture)
 }
 *///?}

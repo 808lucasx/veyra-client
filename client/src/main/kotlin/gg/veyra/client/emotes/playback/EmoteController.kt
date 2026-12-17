@@ -9,13 +9,16 @@ import gg.veyra.client.gui.preview.PlayerPreviewRenderer
 import net.minecraft.client.Minecraft
 import gg.veyra.mixin.client.signals.SignalsTimerAccessor
 *///?}
+import org.joml.Matrix4f
 import org.polyfrost.plusrenderer.Renderer
 import gg.veyra.client.cosmetics.access.PlayerEmotesAccess
 import gg.veyra.client.cosmetics.assets.RemoteTextures
+import gg.veyra.client.cosmetics.render.CosmeticBody
 import gg.veyra.client.cosmetics.render.CosmeticOrigin
 import gg.veyra.client.cosmetics.render.CosmeticView
 import gg.veyra.client.cosmetics.render.CosmeticWearers
 import gg.veyra.client.cosmetics.render.FirstPersonView
+import gg.veyra.client.cosmetics.render.ParticleScenes
 import gg.veyra.client.cosmetics.signals.PlayerSignalRecord
 import gg.veyra.client.cosmetics.signals.PlayerSignals
 import gg.veyra.client.emotes.Emote
@@ -28,7 +31,9 @@ import gg.veyra.client.emotes.duo.DuoEmoteState
 import gg.veyra.client.emotes.duo.DuoEmotes
 import gg.veyra.client.emotes.duo.DuoPlacement
 import gg.veyra.client.emotes.duo.DuoPlayers
+import gg.veyra.client.emotes.props.EmoteBodyDraw
 import gg.veyra.client.emotes.props.EmotePropDraw
+import gg.veyra.client.emotes.props.EmoteProps
 import gg.veyra.client.lobby.LobbyAvatar
 import gg.veyra.client.render.PlayerRenderContext
 import gg.veyra.client.render.PolyPlayerModel as PlayerModel
@@ -100,6 +105,11 @@ class EmoteController(private val preview: Boolean = false) {
 
     private val root = FloatArray(Renderer.ROOT_FLOATS)
 
+    /** Whether [root] is where the player is drawn in the world. */
+    private var drawn = false
+
+    private var particles: ParticleScenes.Preview? = null
+
     private val sharedCheck: () -> Boolean = ::inSharedSession
 
     private val partnerCheck: () -> Boolean = ::partnerFinished
@@ -107,6 +117,8 @@ class EmoteController(private val preview: Boolean = false) {
     private val markCheck: () -> Boolean = ::onMark
 
     private var propDraw: EmotePropDraw? = null
+
+    private var bodyDraw: EmoteBodyDraw? = null
 
     val isActive: Boolean
         get() = emote != null
@@ -198,7 +210,36 @@ class EmoteController(private val preview: Boolean = false) {
         val status = frame(current, if (lobby || preview) PlayerSignals.NEUTRAL else renderContext.signals, 0, renderRoot(current))
         if (status >= 0) EmotePoser.apply(model, current.scene, current.allowsVanillaPose)
         react(status)
+        if (status >= 0) body()?.let { body ->
+            body.emote.pose((if (holding) heldAge else lastAge).toDouble(), body.pose)
+            EmotePoser.follow(model, body.pose)
+            CosmeticBody.replace(model)
+            if (drawn && !renderContext.isInvisible) ParticleScenes.emote(wearer, body, current.particles.takeIf { !holding }, lastAge, root)
+        }
     }
+
+    /** The particles of the emote where no world is around the player. [layer] takes the player's blocks to where it is drawn, [eye] from there to the camera. */
+    internal fun previewParticles(eye: Matrix4f, layer: Matrix4f): ParticleScenes.Preview? {
+        val effect = emote?.particles?.takeIf { !drawn } ?: return null
+        val body = body() ?: return null
+        val scene = particles?.takeIf { it.effect === effect } ?: ParticleScenes.Preview(effect).also { particles = it }
+        scene.play(body, lastAge, eye, layer)
+        return scene
+    }
+
+    /** The player to draw instead of the vanilla one, if the emote bends it. */
+    internal fun body(): EmoteBodyDraw? {
+        val lunar = emote?.lunar?.takeIf { !stopping } ?: return null
+        return bodyDraw?.takeIf { it.emote === lunar } ?: EmoteBodyDraw(lunar).also { bodyDraw = it }
+    }
+
+    /** Whether the emote leaves out what vanilla draws on a player, such as armour and held items, as Lunar does. */
+    val bare: Boolean
+        get() = emote?.lunar != null && !stopping
+
+    /** Whether the cape is drawn, which some emotes of Lunar leave out. */
+    val showsCape: Boolean
+        get() = !bare || emote?.lunar?.cape() != false
 
     internal fun props(): EmotePropDraw? {
         val current = emote ?: return null
@@ -211,6 +252,7 @@ class EmoteController(private val preview: Boolean = false) {
             propDraw = draw
         }
         current.scene.copyProps(draw.frame)
+        body()?.let { if (EmoteProps.follows(skin, it.emote)) EmoteProps.follow(draw, it.emote, it.pose, (if (holding) heldAge else lastAge).toDouble()) }
         return draw
     }
 
@@ -248,7 +290,8 @@ class EmoteController(private val preview: Boolean = false) {
     }
 
     private fun renderRoot(current: Emote): Int {
-        if (!current.scene.hasEffects) return EmoteScene.EFFECTS_OFF
+        drawn = false
+        if (!current.scene.hasEffects && current.lunar == null) return EmoteScene.EFFECTS_OFF
         CosmeticWearers.begin()
         val player = owner
         if (player == null) {
@@ -259,13 +302,14 @@ class EmoteController(private val preview: Boolean = false) {
         val pose = EmoteLayerPose.held()
         if (pose == null || lobby) {
             place(player, 1f)
-            return if (inWorld(player)) EmoteScene.EFFECTS_EVENTS else EmoteScene.EFFECTS_OFF
+            return if (inWorld(player) && current.scene.hasEffects) EmoteScene.EFFECTS_EVENTS else EmoteScene.EFFECTS_OFF
         }
         CosmeticOrigin.fromLayer(root, CosmeticView.unshadow(pose))
         //?} else {
         /*place(player, partialTick())
         *///?}
-        return if (inWorld(player)) EmoteScene.EFFECTS_DRAWN else EmoteScene.EFFECTS_OFF
+        drawn = inWorld(player)
+        return if (drawn && current.scene.hasEffects) EmoteScene.EFFECTS_DRAWN else EmoteScene.EFFECTS_OFF
     }
 
     private fun inWorld(player: AbstractClientPlayer): Boolean = !lobby && !previewing(player)

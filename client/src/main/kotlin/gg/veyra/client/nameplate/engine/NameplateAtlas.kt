@@ -2,11 +2,7 @@ package gg.veyra.client.nameplate.engine
 
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.Identifier
-//? if >= 26.4 {
-/*import com.mojang.blaze3d.platform.NativeImage
-import gg.veyra.client.utils.DynamicTexture
-import gg.veyra.client.utils.register
-*///?} elif > 1.8.9 {
+//? if > 1.8.9 {
 import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.renderer.texture.DynamicTexture
 //?} else {

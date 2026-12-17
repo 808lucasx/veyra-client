@@ -18,6 +18,7 @@ import gg.veyra.client.cosmetics.colors.ColourSaves
 import gg.veyra.client.cosmetics.sets.BonusPreview
 import gg.veyra.client.network.http.bodyOrThrow
 import gg.veyra.client.network.http.getBodyAuthorized
+import gg.veyra.client.network.http.isSignInBlocked
 import gg.veyra.client.network.http.putAuthorized
 import gg.veyra.client.network.http.responses.BodySlot
 import gg.veyra.client.network.http.responses.CosmeticDefinition
@@ -642,7 +643,10 @@ object CosmeticCatalog {
         val seenChoice = ColourSaves.particleChoices.seen()
         val player = VeyraClient.HTTP
             .getBodyAuthorized<PlayerCosmetics>("${VeyraConfig.apiUrl}/cosmetics/player")
-            .onFailure { LOGGER.error("Failed to fetch player cosmetics", it) }
+            .onFailure {
+                if (it.isSignInBlocked()) LOGGER.debug("Failed to fetch player cosmetics: {}", it.toString())
+                else LOGGER.error("Failed to fetch player cosmetics", it)
+            }
             .getOrElse { return Result.failure(it) }
 
         val ownedGroups = player.owned.filter { it.type != CosmeticType.Unknown }

@@ -25,9 +25,8 @@ import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.level.validation.DirectoryValidator;
 //? if >= 26.4 {
 /*import net.minecraft.world.level.validation.ContentValidationException;
-*///?} else {
+*///?} else
 import net.minecraft.world.level.validation.ForbiddenSymlinkInfo;
-//?}
 import gg.veyra.client.gui.screens.packs.PackFolders;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -124,11 +123,7 @@ public abstract class PackFolderRepositorySourceMixin {
             for (int hops = 0; Files.isSymbolicLink(link); hops++) {
                 if (hops >= PackFolders.MAX_LINK_HOPS) return true;
                 //? if >= 26.4 {
-                /*try {
-                    this.validator.validateAndResolveLink(link);
-                } catch (ContentValidationException e) {
-                    return true;
-                }
+                /*this.validator.validateAndResolveLink(link);
                 *///?} else {
                 this.validator.validateSymlink(link, issues);
                 if (!issues.isEmpty()) return true;
@@ -138,6 +133,10 @@ public abstract class PackFolderRepositorySourceMixin {
             return false;
         } catch (IOException e) {
             return true;
+        //? if >= 26.4 {
+        /*} catch (ContentValidationException e) {
+            return true;
+        *///?}
         }
     }
 

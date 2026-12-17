@@ -5,12 +5,7 @@ import gg.veyra.libs.ktor.client.plugins.timeout
 import gg.veyra.libs.ktor.client.request.get
 import gg.veyra.libs.ktor.client.statement.bodyAsBytes
 import net.minecraft.client.Minecraft
-//? if >= 26.4 {
-/*import gg.veyra.client.utils.DynamicTexture
-import gg.veyra.client.utils.register
-*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture
-//?}
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.ResourceManager
 import org.apache.logging.log4j.LogManager
@@ -60,7 +55,9 @@ object CustomPanorama {
     private const val VANILLA_PACK_ID = "vanilla"
 
     private val PACK: PanoramaPack? =
-        //? if >= 26.3 {
+        //? if >= 26.4 {
+        /*null
+        *///?} elif >= 26.3 {
         PanoramaPack(
             cacheKey = "wilderness-bound-1.0.0",
             url = "https://cdn.modrinth.com/data/qelvBItP/versions/fgtTJ04S/Wilderness%20Bound%20Panorama.zip",
@@ -224,12 +221,13 @@ object CustomPanorama {
             runCatching {
                 //? if >= 26.4 {
                 /*val cubeMap = DiskCubeMapTexture(dir)
-                cubeMap.preload()
                 textureManager.registerProvider(CUBE_MAP_ID, cubeMap)
                 textureManager.getTexture(CUBE_MAP_ID)
                 *///?} else {
-                textureManager.registerAndLoad(CUBE_MAP_ID, DiskCubeMapTexture(CUBE_MAP_ID, dir))
+                val cubeMap = DiskCubeMapTexture(CUBE_MAP_ID, dir)
+                textureManager.registerAndLoad(CUBE_MAP_ID, cubeMap)
                 //?}
+                cubeMap.failure?.let { throw it }
                 cubeMapReady = true
 
                 val overlay = dir.resolve(OVERLAY_FILE)
@@ -254,6 +252,15 @@ object CustomPanorama {
         }
         LOGGER.info("Custom main menu panorama loaded from {}", dir)
         return true
+    }
+
+    internal fun discardAfterReload(dir: Path, error: Throwable) {
+        if (!cubeMapReady) return
+        cubeMapReady = false
+        overlayReady = false
+        LOGGER.warn("Discarding main menu panorama pack at {} after it failed to reload", dir, error)
+        purge(dir)
+        started.set(false)
     }
 
     private fun purge(dir: Path) {

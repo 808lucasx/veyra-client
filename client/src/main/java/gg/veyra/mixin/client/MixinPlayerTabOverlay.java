@@ -26,11 +26,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public class MixinPlayerTabOverlay {
     @WrapOperation(
         //? if >= 26.1 {
-        //? if >= 26.4 {
-        /*method = "extractContents",
-        *///?} else {
+        //~ if >= 26.4 'extractRenderState' -> 'extractContents'
         method = "extractRenderState",
-        //?}
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V"
@@ -98,11 +95,8 @@ public class MixinPlayerTabOverlay {
 
     @WrapOperation(
         //? if >= 26.1 {
-        //? if >= 26.4 {
-        /*method = "extractContents",
-        *///?} else {
+        //~ if >= 26.4 'extractRenderState' -> 'extractContents'
         method = "extractRenderState",
-        //?}
         //?} else {
         /*method = "render",
         *///?}

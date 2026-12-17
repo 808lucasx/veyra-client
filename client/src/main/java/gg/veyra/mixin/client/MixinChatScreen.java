@@ -8,9 +8,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import gg.veyra.client.emoji.EmojiChatPicker;
@@ -41,9 +41,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 *///?}
 
 @Mixin(ChatScreen.class)
-public abstract class MixinChatScreen {
+public abstract class MixinChatScreen extends Screen {
     @Shadow protected EditBox input;
     @Shadow private CommandSuggestions commandSuggestions;
+
+    protected MixinChatScreen(Component title) {
+        super(title);
+    }
 
     @Unique private static final Pattern VEYRA_TOKEN = Pattern.compile("(?<![A-Za-z0-9_:/.+\\-]):([a-z0-9_+\\-]{2,})$");
     @Unique private static final int VEYRA_MAX = 10;
@@ -56,6 +60,7 @@ public abstract class MixinChatScreen {
     @Unique private int veyra$selected = 0;
     @Unique private int veyra$tokenStart = -1;
     @Unique private String veyra$token = null;
+    @Unique private int veyra$dismissedStart = -1;
 
     @Inject(method = "init", at = @At("TAIL"))
     private void veyra$installEmojiFormatter(CallbackInfo ci) {
@@ -92,9 +97,15 @@ public abstract class MixinChatScreen {
         int cursor = Math.min(input.getCursorPosition(), value.length());
         Matcher m = VEYRA_TOKEN.matcher(value.substring(0, cursor));
         if (!m.find()) {
+            veyra$dismissedStart = -1;
             veyra$token = null;
             return;
         }
+        if (m.start() == veyra$dismissedStart) {
+            veyra$token = null;
+            return;
+        }
+        veyra$dismissedStart = -1;
         String prefix = m.group(1);
         List<String> found = EmojiRegistry.completions(prefix, VEYRA_MAX);
         if (found.isEmpty()) {
@@ -144,6 +155,7 @@ public abstract class MixinChatScreen {
             case InputConstants.KEY_NUMPADENTER:
                 return veyra$accept();
             case InputConstants.KEY_ESCAPE:
+                veyra$dismissedStart = veyra$tokenStart;
                 veyra$suggestions = Collections.emptyList();
                 veyra$tokenStart = -1;
                 veyra$token = null;
@@ -154,12 +166,10 @@ public abstract class MixinChatScreen {
     }
 
     @Inject(
-        //? if >= 26.1 {
         //? if >= 26.4 {
         /*method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
-        *///?} else {
+        *///?} elif >= 26.1 {
         method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
-        //?}
         //?} else {
         /*method = "render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
         *///?}
@@ -171,14 +181,10 @@ public abstract class MixinChatScreen {
         //?} else {
         /*GuiGraphics graphics,
         *///?}
-        //? if >= 26.4 {
-        /*CallbackInfo ci
-        *///?} else {
-        int mouseX, int mouseY, float delta, CallbackInfo ci
-        //?}
+        //? if < 26.4
+        int mouseX, int mouseY, float delta,
+        CallbackInfo ci
     ) {
-        //? if >= 26.4
-        //int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
         // Vanilla draws chat lines in this same stratum, and text renders after all fills in a stratum,
         // so without this the chat text shows on top of the picker panel and suggestion list.
         //? if >= 1.21.6
@@ -186,6 +192,9 @@ public abstract class MixinChatScreen {
         Font font = Minecraft.getInstance().font;
         if (input != null && EmojiRegistry.enabled()) {
             veyra$picker.layout(input.getX(), input.getY(), input.getWidth());
+            //? if >= 26.4 {
+            /*veyra$picker.render(graphics, font, graphics.mouseX(), graphics.mouseY());
+            *///?} else
             veyra$picker.render(graphics, font, mouseX, mouseY);
         }
         veyra$refresh();
@@ -210,16 +219,14 @@ public abstract class MixinChatScreen {
     }
 
     //? if >= 1.21.10 {
+    @Override
     public boolean charTyped(CharacterEvent event) {
-        if (veyra$picker.charTyped(event.codepoint())) return true;
-        GuiEventListener focused = ((Screen) (Object) this).getFocused();
-        return focused != null && focused.charTyped(event);
+        return veyra$picker.charTyped(event.codepoint()) || super.charTyped(event);
     }
     //?} else {
-    /*public boolean charTyped(char codepoint, int modifiers) {
-        if (veyra$picker.charTyped(codepoint)) return true;
-        GuiEventListener focused = ((Screen) (Object) this).getFocused();
-        return focused != null && focused.charTyped(codepoint, modifiers);
+    /*@Override
+    public boolean charTyped(char codepoint, int modifiers) {
+        return veyra$picker.charTyped(codepoint) || super.charTyped(codepoint, modifiers);
     }
     *///?}
 
@@ -327,6 +334,7 @@ public abstract class MixinChatScreen extends Screen {
     @Unique private int veyra$selected = 0;
     @Unique private int veyra$tokenStart = -1;
     @Unique private String veyra$token = null;
+    @Unique private int veyra$dismissedStart = -1;
 
     @Unique
     private void veyra$layout() {
@@ -345,9 +353,15 @@ public abstract class MixinChatScreen extends Screen {
         int cursor = Math.min(chatField.getCursor(), value.length());
         Matcher m = VEYRA_TOKEN.matcher(value.substring(0, cursor));
         if (!m.find()) {
+            veyra$dismissedStart = -1;
             veyra$token = null;
             return;
         }
+        if (m.start() == veyra$dismissedStart) {
+            veyra$token = null;
+            return;
+        }
+        veyra$dismissedStart = -1;
         String prefix = m.group(1);
         List<String> found = EmojiRegistry.completions(prefix, VEYRA_MAX);
         if (found.isEmpty()) {
@@ -397,6 +411,7 @@ public abstract class MixinChatScreen extends Screen {
             case InputConstants.KEY_NUMPADENTER:
                 return veyra$accept();
             case InputConstants.KEY_ESCAPE:
+                veyra$dismissedStart = veyra$tokenStart;
                 veyra$suggestions = Collections.emptyList();
                 veyra$tokenStart = -1;
                 veyra$token = null;

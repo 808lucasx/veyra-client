@@ -13,7 +13,9 @@ import gg.veyra.client.cosmetics.render.AdditiveEffectTypes
 import gg.veyra.client.cosmetics.render.CosmeticEffects
 import gg.veyra.client.cosmetics.render.CosmeticOrigin
 import gg.veyra.client.cosmetics.render.CosmeticWearers
+import gg.veyra.client.cosmetics.render.COSMETIC_RUN
 import gg.veyra.client.cosmetics.render.FirstPersonView
+import gg.veyra.client.cosmetics.render.WEARER_SKIN_RUN
 import gg.veyra.client.cosmetics.render.WearerJumpRules
 import gg.veyra.client.cosmetics.render.WearerJumps
 import gg.veyra.client.cosmetics.signals.PlayerSignals
@@ -34,6 +36,7 @@ import kotlin.math.sqrt
 import net.minecraft.client.Camera
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.model.geom.ModelPart
+import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.client.renderer.culling.Frustum
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.world.entity.HumanoidArm
@@ -41,7 +44,8 @@ import net.minecraft.world.entity.Pose as EntityPose
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.HitResult
 //?} else {
-/*import net.minecraft.client.render.Culler
+/*import net.minecraft.client.entity.living.player.ClientPlayerEntity
+import net.minecraft.client.render.Culler
 import net.minecraft.client.render.model.ModelPart
 import net.minecraft.client.render.platform.GlStateManager
 import net.minecraft.client.render.platform.Lighting
@@ -353,6 +357,9 @@ object PetRenderHook {
         return paint.texture
     }
 
+    /** The skin to draw on a pet that wears its owner's. */
+    private fun wornSkin(pet: PetManager.Pet): Identifier? = if (pet.scene?.wearsSkin == true) pet.ownerState.skin else null
+
     private fun petted(pet: PetManager.Pet, asset: PetAsset, now: Double): Boolean {
         if (asset.archetype == PetArchetype.Shoulder) return false
         val owner = pet.ownerState
@@ -486,10 +493,17 @@ object PetRenderHook {
         owner.limbAmount = min(player.walkAnimation.speed(partialTick), 1f)
         owner.eyeHeight = player.eyeHeight.toDouble()
         owner.leftHanded = player.mainArm == HumanoidArm.LEFT
+        owner.skin = skinOf(player)
         readBody(owner, player, partialTick)
         owner.signals = PreviewTryOn.lobbySignals(player) ?: PlayerSignals.sample(player, partialTick)
         owner.observe(now)
     }
+
+    //? if >= 1.21.10 {
+    private fun skinOf(player: Player): Identifier? = (player as? AbstractClientPlayer)?.skin?.body()?.texturePath()
+    //?} else {
+    /*private fun skinOf(player: Player): Identifier? = (player as? AbstractClientPlayer)?.skin?.texture()
+    *///?}
 
     private fun readBody(owner: PetOwner, player: Player, partialTick: Float) {
         owner.upright()
@@ -587,6 +601,7 @@ object PetRenderHook {
         owner.limbSwing = player.walkAnimationProgress - player.walkAnimationSpeed * (1f - partialTick)
         owner.limbAmount = min(player.lastWalkAnimationSpeed + (player.walkAnimationSpeed - player.lastWalkAnimationSpeed) * partialTick, 1f)
         owner.eyeHeight = player.eyeHeight.toDouble()
+        owner.skin = (player as? ClientPlayerEntity)?.skinTextureLocation
         owner.upright()
         if (player.isAlive && player.isSleeping) {
             owner.sleepYaw = player.sleepingCameraAngle
@@ -665,10 +680,12 @@ object PetRenderHook {
 
     private val draws = ArrayList<PetDraw>()
     private val glowDraws = ArrayList<PetDraw>()
+    private val skinDraws = ArrayList<PetDraw>()
 
     private fun releaseDraws() {
         for (draw in draws) draw.scene = null
         for (draw in glowDraws) draw.scene = null
+        for (draw in skinDraws) draw.scene = null
         armDraw.scene = null
         armGlowDraw.scene = null
     }
@@ -677,9 +694,10 @@ object PetRenderHook {
         var scene: PetScene? = null
         var row = -1
         var light = 0
+        var run = COSMETIC_RUN
 
         override fun render(pose: Pose, buffer: VertexConsumer) {
-            scene?.emit(row, pose, buffer, light, OverlayTexture.NO_OVERLAY)
+            scene?.emit(row, pose, buffer, light, OverlayTexture.NO_OVERLAY, run)
         }
     }
 
@@ -706,6 +724,14 @@ object PetRenderHook {
             draw.row = pet.row
             draw.light = pet.light
             collector.submitCustomGeometry(poseStack, renderType(textures[i]), draw)
+            wornSkin(pet)?.let { skin ->
+                while (skinDraws.size <= i) skinDraws += PetDraw().apply { run = WEARER_SKIN_RUN }
+                val worn = skinDraws[i]
+                worn.scene = pet.scene
+                worn.row = pet.row
+                worn.light = pet.light
+                collector.submitCustomGeometry(poseStack, renderType(skin), worn)
+            }
             val glow = glows[i] ?: continue
             while (glowDraws.size <= i) glowDraws += PetDraw()
             val lit = glowDraws[i]
@@ -744,6 +770,7 @@ object PetRenderHook {
         for (i in drawn.indices) {
             val pet = drawn[i]
             pet.scene?.emit(pet.row, pose, buffers.getBuffer(renderType(textures[i])), pet.light, OverlayTexture.NO_OVERLAY)
+            wornSkin(pet)?.let { pet.scene?.emit(pet.row, pose, buffers.getBuffer(renderType(it)), pet.light, OverlayTexture.NO_OVERLAY, WEARER_SKIN_RUN) }
             val glow = glows[i] ?: continue
             pet.scene?.emit(pet.row, pose, buffers.getBuffer(glowType(glow)), FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
         }
@@ -793,6 +820,7 @@ object PetRenderHook {
             val pet = drawn[i]
             val scene = pet.scene ?: continue
             VertexConsumer.draw(textures[i], PetTextures.isTranslucent(textures[i])) { buffer -> scene.emit(pet.row, pose, buffer, pet.light, 0) }
+            wornSkin(pet)?.let { VertexConsumer.draw(it, true) { buffer -> scene.emit(pet.row, pose, buffer, pet.light, 0, WEARER_SKIN_RUN) } }
             val glow = glows[i] ?: continue
             VertexConsumer.draw(glow, true, additive = true) { buffer -> scene.emit(pet.row, pose, buffer, FULL_BRIGHT, 0) }
         }

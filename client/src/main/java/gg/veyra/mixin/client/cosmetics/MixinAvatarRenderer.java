@@ -7,6 +7,7 @@ import gg.veyra.client.lobby.LobbyAntics;
 import gg.veyra.client.lobby.LobbyHerobrine;
 import gg.veyra.client.lobby.LobbyHerobrineLayer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
+import gg.veyra.client.cosmetics.render.CosmeticBody;
 import gg.veyra.client.cosmetics.render.CosmeticRenderLayer;
 import gg.veyra.client.emotes.props.EmotePropLayer;
 import gg.veyra.compat.EntityModelFeaturesCompat;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.llamalad7.mixinextras.sugar.Local;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import net.minecraft.client.model.geom.ModelPart;
 import gg.veyra.client.cosmetics.render.FirstPersonHands;
 
@@ -84,7 +86,10 @@ public class MixinAvatarRenderer {
         *///?}
 
         invoker.veyra$invokeAddLayer(new EmotePropLayer(parent));
-        invoker.veyra$invokeAddLayer(new CosmeticRenderLayer(parent));
+        //? if >= 1.21.10 {
+        invoker.veyra$invokeAddLayer(new CosmeticRenderLayer(parent, context.getEquipmentAssets()));
+        //?} else
+        /*invoker.veyra$invokeAddLayer(new CosmeticRenderLayer(parent));*/
         invoker.veyra$invokeAddLayer(new LobbyHerobrineLayer(parent));
 
         //? if >= 1.21.10 {
@@ -160,11 +165,14 @@ public class MixinAvatarRenderer {
     *///?}
 
     //? if >= 1.21.10 {
-    //? if >= 26.4 {
-    /*@Inject(method = "submitHand", at = @At("RETURN"))
-    *///?} else {
+    //~ if >= 26.4 'renderHand' -> 'submitHand'
+    @ModifyVariable(method = "renderHand", at = @At("HEAD"), argsOnly = true)
+    private boolean veyra$hideCoveredSleeve(boolean sleeve, @Local(argsOnly = true) ModelPart arm) {
+        return sleeve && !CosmeticBody.coversSleeve(arm == ((AvatarRenderer<?>) (Object) this).getModel().rightArm);
+    }
+
+    //~ if >= 26.4 'renderHand' -> 'submitHand'
     @Inject(method = "renderHand", at = @At("RETURN"))
-    //?}
     private void veyra$drawHandCosmetics(
         CallbackInfo ci,
         @Local(argsOnly = true) PoseStack poseStack,
@@ -176,7 +184,17 @@ public class MixinAvatarRenderer {
         FirstPersonHands.submit(poseStack, collector, light, arm, arm == model.rightArm);
     }
     //?} elif > 1.8.9 {
-    /*@Inject(method = "renderHand", at = @At("RETURN"))
+    /*@Inject(method = "renderHand", at = @At("HEAD"))
+    private void veyra$enterFirstPersonHand(CallbackInfo ci) {
+        CosmeticBody.firstPerson = true;
+    }
+
+    @Inject(method = "renderHand", at = @At("RETURN"))
+    private void veyra$exitFirstPersonHand(CallbackInfo ci) {
+        CosmeticBody.firstPerson = false;
+    }
+
+    @Inject(method = "renderHand", at = @At("RETURN"))
     private void veyra$drawHandCosmetics(
         CallbackInfo ci,
         @Local(argsOnly = true) PoseStack poseStack,
@@ -199,6 +217,7 @@ import gg.veyra.client.lobby.LobbyAntics;
 import gg.veyra.client.lobby.LobbyHerobrine;
 import gg.veyra.client.cosmetics.render.CosmeticRenderLayer;
 import gg.veyra.client.cosmetics.render.FirstPersonHands;
+import gg.veyra.client.cosmetics.render.CosmeticBody;
 import gg.veyra.client.emotes.playback.EmotePoser;
 import gg.veyra.client.emotes.props.EmotePropLayer;
 import gg.veyra.client.lobby.LobbyHerobrineLayer;
@@ -220,11 +239,13 @@ public class MixinAvatarRenderer {
     @Inject(method = {"renderRightArm", "renderLeftArm"}, at = @At("HEAD"))
     private void veyra$enterFirstPersonHand(CallbackInfo ci) {
         EmotePoser.firstPersonHand = true;
+        CosmeticBody.firstPerson = true;
     }
 
     @Inject(method = {"renderRightArm", "renderLeftArm"}, at = @At("RETURN"))
     private void veyra$exitFirstPersonHand(CallbackInfo ci) {
         EmotePoser.firstPersonHand = false;
+        CosmeticBody.firstPerson = false;
     }
 
     @Inject(method = "renderRightArm", at = @At("RETURN"))

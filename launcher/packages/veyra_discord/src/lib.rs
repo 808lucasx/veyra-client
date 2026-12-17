@@ -10,6 +10,7 @@ const RECONNECT_BACKOFF: Duration = Duration::from_secs(60);
 
 const IDLE_POLL: Duration = Duration::from_secs(3600);
 
+/// The asset key in Veyra's own Discord application, shared with the mod's DiscordPresence
 const LARGE_IMAGE: &str = "onelauncher_logo_512";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

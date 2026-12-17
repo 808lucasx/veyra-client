@@ -35,6 +35,8 @@ import org.polyfrost.design.ui.theme.PolyTheme
 import gg.veyra.client.VeyraLobbyConfig
 import gg.veyra.client.lobby.GlassRegistry
 import gg.veyra.client.lobby.LobbyGlass
+//? if >= 26.4
+//import gg.veyra.client.lobby.LobbyCompat
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -193,8 +195,10 @@ private fun menuMouse(): Offset {
     //? if > 1.8.9 {
     val screenW = mc.window.screenWidth.coerceAtLeast(1)
     val screenH = mc.window.screenHeight.coerceAtLeast(1)
-    val x = (gg.veyra.client.utils.rawMouseX() / screenW).toFloat()
-    val y = (gg.veyra.client.utils.rawMouseY() / screenH).toFloat()
+    //~ if >= 26.4 'mc.mouseHandler.xpos()' -> 'LobbyCompat.mouseX(mc)'
+    val x = (mc.mouseHandler.xpos() / screenW).toFloat()
+    //~ if >= 26.4 'mc.mouseHandler.ypos()' -> 'LobbyCompat.mouseY(mc)'
+    val y = (mc.mouseHandler.ypos() / screenH).toFloat()
     //?} else {
     /*val w = mc.window.width.coerceAtLeast(1)
     val h = mc.window.height.coerceAtLeast(1)

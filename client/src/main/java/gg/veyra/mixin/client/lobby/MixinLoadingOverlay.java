@@ -61,15 +61,13 @@ public class MixinLoadingOverlay {
         if (!veyra$branded && StartupOverlay.ownsReload(fadeIn)) veyra$reloadState = new StartupOverlay.ReloadState();
     }
 
-    //? if >= 26.1 {
-    @WrapMethod(method = "extractRenderState")
     //? if >= 26.4 {
-    /*private void veyra$drawReload(GuiGraphicsExtractor graphics, Operation<Void> original) {
-        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+    /*@WrapMethod(method = "extractRenderState")
+    private void veyra$drawReload(GuiGraphicsExtractor graphics, Operation<Void> original) {
         float partial = graphics.partialTicks();
-    *///?} else {
+    *///?} elif >= 26.1 {
+    @WrapMethod(method = "extractRenderState")
     private void veyra$drawReload(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial, Operation<Void> original) {
-    //?}
     //?} else {
     /*@WrapMethod(method = "render")
     private void veyra$drawReload(GuiGraphics graphics, int mouseX, int mouseY, float partial, Operation<Void> original) {
@@ -77,9 +75,8 @@ public class MixinLoadingOverlay {
         if (veyra$reloadState == null) {
             //? if >= 26.4 {
             /*original.call(graphics);
-            *///?} else {
+            *///?} else
             original.call(graphics, mouseX, mouseY, partial);
-            //?}
             return;
         }
         veyra$finishReload(graphics.guiWidth(), graphics.guiHeight());
@@ -88,14 +85,13 @@ public class MixinLoadingOverlay {
         }
     }
 
-    //? if >= 26.1 {
-    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     //? if >= 26.4 {
-    /*private void veyra$drawStartup(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    /*@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+    private void veyra$drawStartup(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         float partial = graphics.partialTicks();
-    *///?} else {
+    *///?} elif >= 26.1 {
+    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void veyra$drawStartup(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {
-    //?}
     //?} else {
     /*@Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void veyra$drawStartup(GuiGraphics graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {

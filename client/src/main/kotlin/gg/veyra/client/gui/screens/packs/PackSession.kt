@@ -30,9 +30,8 @@ import net.minecraft.server.packs.repository.PackDetector
 import net.minecraft.server.packs.repository.PackSource
 //? if >= 26.4 {
 /*import net.minecraft.world.level.validation.ContentValidationException
-*///?} else {
+*///?} else
 import net.minecraft.world.level.validation.ForbiddenSymlinkInfo
-//?}
 import gg.veyra.mixin.client.access.PackEntryAccessor
 import gg.veyra.mixin.client.access.PackModelAccessor
 import gg.veyra.mixin.client.access.PackSelectionScreenAccessor
@@ -796,10 +795,9 @@ internal class PackSession(initial: PackSelectionScreen) {
         val candidates = ArrayList<Path>(files.size)
         val leftover = LinkedHashSet(files)
         //? if >= 26.4 {
-        /*val issues = ArrayList<Path>()
-        *///?} else {
+        /*var forbidden = false
+        *///?} else
         val issues = ArrayList<ForbiddenSymlinkInfo>()
-        //?}
         val detector = object : PackDetector<Path>(mc.directoryValidator()) {
             override fun createZipPack(content: Path): Path = content
 
@@ -807,20 +805,18 @@ internal class PackSession(initial: PackSelectionScreen) {
         }
         for (path in files) {
             try {
-                //? if >= 26.4 {
-                /*val candidate = detector.detectPackResources(path) ?: continue
-                *///?} else {
+                //~ if >= 26.4 '(path, issues)' -> '(path)'
                 val candidate = detector.detectPackResources(path, issues) ?: continue
-                //?}
                 candidates.add(candidate)
                 leftover.remove(candidate)
             } catch (_: IOException) {
             //? if >= 26.4 {
             /*} catch (_: ContentValidationException) {
-                issues.add(path)
+                forbidden = true
             *///?}
             }
         }
+        //~ if >= 26.4 'issues.isNotEmpty()' -> 'forbidden'
         if (issues.isNotEmpty()) {
             return PackDialog.Notice("Pack not added", "Packs that use symbolic links can't be added from here.")
         }

@@ -9,8 +9,11 @@ import gg.veyra.client.cosmetics.EmoteRevision
 import gg.veyra.client.cosmetics.assets.CosmeticMesh
 import gg.veyra.client.cosmetics.assets.MeshBundle
 import gg.veyra.client.cosmetics.assets.MeshBundles
+import gg.veyra.client.cosmetics.assets.ParticleTextures
 import gg.veyra.client.cosmetics.assets.RemoteTextures
 import gg.veyra.client.emotes.playback.EmoteScene
+import gg.veyra.client.lunar.LunarEmote
+import gg.veyra.client.lunar.LunarParticles
 import gg.veyra.client.utils.PlusRendererNatives
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -60,6 +63,7 @@ internal object EmoteBundles {
             LOGGER.error("Could not read emote {} from {}", cosmeticId, dir, ex)
             return null
         }
+        ParticleTextures.load(dir)
         val scope = hash?.let { "$cosmeticId/${EmoteRevision(cosmeticId, it).tag}" } ?: "$cosmeticId"
         val id = Identifier.fromNamespaceAndPath(VeyraConstants.ID, "cosmetics/$scope/emote")
         val props = Identifier.fromNamespaceAndPath(VeyraConstants.ID, "cosmetics/$scope/emote_props")
@@ -173,6 +177,8 @@ internal object EmoteBundles {
             val fallback = if (named >= 0 && named != mainIndex) named else Emote.NO_FALLBACK
             val scene = EmoteScene(cosmetic, meta, label, name, mesh)
             val texture = if (scene.props != null && propsTexture != null) props(cosmetic, propsTexture, label) else null
+            val original = manifest?.let { string(it, "id") }
+            val lunar = LunarEmote.find(original, main?.length ?: 0f)
             return Emote(
                 id,
                 scene,
@@ -192,6 +198,8 @@ internal object EmoteBundles {
                 rule(rules, "allow_swimming", false),
                 main?.delay ?: 0f,
                 meta.get("controllers")?.takeIf { it.isJsonArray }?.asJsonArray?.size()?.let { it > 0 } ?: false,
+                lunar,
+                if (lunar != null) LunarParticles.emote(original) else null,
             )
         } catch (ex: RuntimeException) {
             LOGGER.error("Could not set up emote {}", label, ex)
@@ -309,7 +317,7 @@ internal object EmoteBundles {
         ZipOutputStream(out).use { zip ->
             model?.writeTo(zip)
             for ((name, file) in files) {
-                if (name == "vanilla.prop" || model?.replaces(name) == true) continue
+                if (name == "vanilla.prop" || name.startsWith(ParticleTextures.FOLDER) || model?.replaces(name) == true) continue
                 zip.putNextEntry(ZipEntry(name))
 
                 if (name == "textures/props.png" && part != null) {

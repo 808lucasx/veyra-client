@@ -3,6 +3,7 @@ package gg.veyra.client.nameplate.material
 import org.apache.logging.log4j.LogManager
 import org.polyfrost.plusrenderer.NameplateAsset
 import gg.veyra.client.VeyraSentry
+import gg.veyra.compat.Mods
 import gg.veyra.libs.sentry.SentryLevel
 
 class NameplatePrograms internal constructor(
@@ -31,7 +32,7 @@ object NameplateMaterials {
     }
 
     @JvmStatic
-    val backend: NameplateMaterialBackend? = try {
+    val backend: NameplateMaterialBackend? = if (Mods.vulkanMod) null else try {
         NameplateMaterialBackend
     } catch (e: LinkageError) {
         LOGGER.error("Nameplate effects can't use the GPU on this game version", e)

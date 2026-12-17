@@ -3,6 +3,7 @@ package gg.veyra.client.emotes.props
 import net.minecraft.resources.Identifier
 import org.joml.Matrix4f
 import org.joml.Vector3f
+import gg.veyra.client.lunar.LunarEmote
 import gg.veyra.client.render.Pose
 import gg.veyra.client.render.VertexConsumer
 import kotlin.math.sqrt
@@ -16,6 +17,8 @@ internal class EmotePropSkin(
     val runs: IntArray,
     val runCount: Int,
     val boneCount: Int,
+    /** Per bone the number of the part of a Lunar prop it moves, or -1. */
+    val parts: IntArray,
 ) {
     val frameFloats: Int get() = boneCount * BONE_FLOATS + runCount
 
@@ -27,10 +30,31 @@ internal class EmotePropSkin(
 internal class EmotePropDraw(val skin: EmotePropSkin, val frame: FloatArray, val texture: Identifier)
 
 internal object EmoteProps {
+    /** From the blocks of an emote, with Y up and the front at +Z, to those of the player model. */
+    val FROM_BLOCKS: Matrix4f = Matrix4f().translation(0f, 1.5f, 0f).scale(1f, -1f, -1f)
+
     private val matrix = Matrix4f()
     private val bone = Matrix4f()
     private val position = Vector3f()
     private val normal = Vector3f()
+
+    /** Whether the bones of [skin] can be moved by [emote] itself. */
+    fun follows(skin: EmotePropSkin, emote: LunarEmote): Boolean =
+        skin.parts.any { it >= 0 } && skin.parts.all { it < emote.props() }
+
+    /** Puts the props where [emote] has them [seconds] in, with its bones in [pose]. */
+    fun follow(draw: EmotePropDraw, emote: LunarEmote, pose: FloatArray, seconds: Double) {
+        for ((index, part) in draw.skin.parts.withIndex()) {
+            if (part < 0) continue
+            val at = index * EmotePropSkin.BONE_FLOATS
+            if (!emote.prop(part, seconds, pose, bone)) {
+                draw.frame.fill(0f, at, at + EmotePropSkin.BONE_FLOATS)
+                continue
+            }
+            FROM_BLOCKS.mul(bone, bone).scale(1f / PIXELS)
+            for (row in 0 until 3) for (column in 0 until 4) draw.frame[at + row * 4 + column] = bone.get(column, row)
+        }
+    }
 
     fun emit(
         draw: EmotePropDraw,
@@ -96,6 +120,7 @@ internal object EmoteProps {
         return (block shl 4) or (sky shl 20)
     }
 
+    private const val PIXELS = 16f
     private const val PICK_INTS = 3
     private const val WHITE = -1
 }

@@ -64,6 +64,7 @@ pub struct PlayerModel {
     pitch: f32,
     skin: Option<(Bytes, bool)>,
     cape: Option<Bytes>,
+    cape_glow: Option<Bytes>,
     cosmetics: Vec<(api::BodySlot, CosmeticBundle)>,
     emote: Option<CosmeticBundle>,
     particle_color: Option<i32>,
@@ -83,6 +84,7 @@ impl PlayerModel {
             pitch: -0.1,
             skin: None,
             cape: None,
+            cape_glow: None,
             cosmetics: Vec::new(),
             emote: None,
             particle_color: None,
@@ -121,6 +123,11 @@ impl PlayerModel {
 
     pub fn cape(mut self, cape: Option<Bytes>) -> Self {
         self.cape = cape;
+        self
+    }
+
+    pub fn cape_glow(mut self, glow: Option<Bytes>) -> Self {
+        self.cape_glow = glow;
         self
     }
 
@@ -166,6 +173,7 @@ struct Look {
     skin: Bytes,
     slim: bool,
     cape: Option<Bytes>,
+    cape_glow: Option<Bytes>,
     cosmetics: Vec<(api::BodySlot, CosmeticBundle)>,
     emote: Option<CosmeticBundle>,
     solo: bool,
@@ -198,6 +206,7 @@ struct Player {
     models: Vec<(u32, Arc<Model>)>,
     /// `textures` for `draw_models`, if there are any
     pixels: Vec<Option<Pixels>>,
+    cape_glow: Option<SkImage>,
     effect_textures: Vec<Option<SkImage>>,
     quads: Vec<f32>,
     nameplate: Option<Nameplate>,
@@ -281,7 +290,8 @@ impl Player {
                 }
                 None => {
                     let buffers = self.scene.build(&camera, [w, fit]);
-                    draw(offscreen, buffers, &self.textures, tint);
+                    let glow = self.cape_glow.as_ref().map(|glow| (CAPE, glow));
+                    draw(offscreen, buffers, &self.textures, tint, glow);
                 }
             }
             for quad in &front {
@@ -444,6 +454,7 @@ impl Player {
         let mut scene = Scene::default();
         let mut textures = vec![decode(&look.skin), None];
         let mut models = Vec::new();
+        let mut cape_glow = None;
 
         scene.load_player(PLAYER, if look.slim { Arms::Slim } else { Arms::Wide });
         self.replay = None;
@@ -472,6 +483,11 @@ impl Player {
             let (frames, frame_seconds) = bundle::cape_sheet([w, w / 2], [w, h], "cape.sheet");
             scene.load_cape(CAPE, frames, frame_seconds);
             textures[CAPE] = Some(cape);
+            cape_glow = look
+                .cape_glow
+                .as_ref()
+                .and_then(decode)
+                .and_then(|glow| glow_sheet(&glow, [w, h], frames));
         }
 
         for (index, (slot, cosmetic)) in look.cosmetics.iter().enumerate() {
@@ -607,6 +623,7 @@ impl Player {
         self.scene = scene;
         self.textures = textures;
         self.models = models;
+        self.cape_glow = cape_glow;
         self.start = Some(Instant::now());
         self.frame = None;
         self.look = Some(look);
@@ -742,6 +759,7 @@ impl Component for PlayerModel {
             skin,
             slim,
             cape: self.cape.clone(),
+            cape_glow: self.cape_glow.clone(),
             cosmetics: self.cosmetics.clone(),
             emote: self.emote.clone(),
             solo: self.solo,
@@ -1082,6 +1100,7 @@ fn draw(
     buffers: &Buffers,
     textures: &[Option<SkImage>],
     tint: Option<(usize, u32)>,
+    glow: Option<(usize, &SkImage)>,
 ) {
     let points = |v: &[f32]| {
         v.as_chunks::<2>()
@@ -1133,10 +1152,11 @@ fn draw(
             }
             _ => &colors[range.clone()],
         };
+        let (run_positions, run_uvs) = (&positions[range.clone()], &uvs[range.clone()]);
         let vertices = Vertices::new_copy(
             VertexMode::Triangles,
-            &positions[range.clone()],
-            &uvs[range],
+            run_positions,
+            run_uvs,
             run_colors,
             Some(&local),
         );
@@ -1144,7 +1164,41 @@ fn draw(
         let mut paint = Paint::default();
         paint.set_shader(shader);
         canvas.draw_vertices(&vertices, BlendMode::Modulate, &paint);
+
+        if let Some((_, image)) = glow.filter(|(index, _)| *index == run.texture as usize)
+            && let Some(shader) = texture_shader(image)
+        {
+            let lit = vec![skia_safe::Color::WHITE; run_positions.len()];
+            let vertices = Vertices::new_copy(
+                VertexMode::Triangles,
+                run_positions,
+                run_uvs,
+                &lit,
+                Some(&local),
+            );
+            let mut paint = Paint::default();
+            paint.set_shader(shader);
+            paint.set_blend_mode(BlendMode::Plus);
+            canvas.draw_vertices(&vertices, BlendMode::Modulate, &paint);
+        }
     }
+}
+
+fn glow_sheet(glow: &SkImage, size: [u32; 2], frames: u32) -> Option<SkImage> {
+    let [w, h] = [glow.width() as u32, glow.height() as u32];
+    if [w, h] == size {
+        return Some(glow.clone());
+    }
+    if w != size[0] || h * frames != size[1] {
+        return None;
+    }
+    let mut surface = surfaces::raster_n32_premul((size[0] as i32, size[1] as i32))?;
+    let canvas = surface.canvas();
+    canvas.clear(skia_safe::Color::TRANSPARENT);
+    for frame in 0..frames {
+        canvas.draw_image(glow, (0, (frame * h) as i32), None);
+    }
+    Some(surface.image_snapshot())
 }
 
 #[cfg(test)]
@@ -1165,6 +1219,7 @@ mod tests {
             skin: Bytes::new(),
             slim: false,
             cape: None,
+            cape_glow: None,
             cosmetics: worn.map(|bundle| (slot, bundle)).into_iter().collect(),
             emote,
             solo: false,
@@ -1183,6 +1238,7 @@ mod tests {
                 file("animations/wave.animation.json", clip),
             ],
             None,
+            false,
         )
         .unwrap();
         assert!(emote.engine.is_some());
@@ -1217,6 +1273,7 @@ mod tests {
                 file("textures/particle/spark.png", png.into_inner()),
             ],
             None,
+            false,
         )
         .unwrap();
 
@@ -1270,6 +1327,7 @@ mod tests {
             skin: square_png([0, 0, 255, 255]).into(),
             slim: false,
             cape: None,
+            cape_glow: None,
             cosmetics: worn.map(|bundle| (slot, bundle)).into_iter().collect(),
             emote: None,
             solo,
@@ -1284,7 +1342,7 @@ mod tests {
                 file("hat.png", square_png([255, 0, 0, 255])),
             ];
             files.extend(extra);
-            CosmeticBundle::read(files, None).unwrap()
+            CosmeticBundle::read(files, None, false).unwrap()
         };
         let manifest = r#"{"format":1,"kind":"item","id":"hat","geometry":"hat","textures":["hat"],
             "attach":{"rig":"player","bone":"head"}}"#;
@@ -1295,6 +1353,7 @@ mod tests {
                 file("textures/hat.png", square_png([255, 0, 0, 255])),
             ],
             None,
+            false,
         )
         .unwrap();
         assert!(engine.engine.is_some());
@@ -1342,6 +1401,7 @@ mod tests {
                 file("textures/prop.png", square_png([255, 0, 0, 255])),
             ],
             None,
+            false,
         )
         .unwrap();
         let mut player = Player::default();
@@ -1372,7 +1432,7 @@ mod tests {
                 file("ufo.geo.json", geometry),
                 file("pet.json", r#"{"archetype":"flying"}"#),
             ];
-            CosmeticBundle::read(files, None).unwrap()
+            CosmeticBundle::read(files, None, false).unwrap()
         };
         let load = |solo| {
             let mut player = Player::default();
@@ -1380,6 +1440,7 @@ mod tests {
                 skin: Bytes::new(),
                 slim: false,
                 cape: None,
+                cape_glow: None,
                 cosmetics: vec![(api::BodySlot::Pet, pet())],
                 emote: None,
                 solo,

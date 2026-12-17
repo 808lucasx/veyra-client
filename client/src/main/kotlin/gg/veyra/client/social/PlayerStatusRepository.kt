@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import org.apache.logging.log4j.LogManager
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.network.http.AccountApi
+import gg.veyra.client.network.http.isSignInBlocked
 import gg.veyra.client.network.http.responses.PlayerStatus
 
 object PlayerStatusRepository {
@@ -46,6 +47,9 @@ object PlayerStatusRepository {
     private suspend fun load() {
         AccountApi.status()
             .onSuccess { if (it != PlayerStatus.Unknown && requested == null) _status.value = it }
-            .onFailure { LOGGER.warn("Failed to load account status", it) }
+            .onFailure {
+                if (it.isSignInBlocked()) LOGGER.debug("Failed to load account status: {}", it.toString())
+                else LOGGER.warn("Failed to load account status", it)
+            }
     }
 }

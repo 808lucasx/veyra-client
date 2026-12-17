@@ -179,6 +179,7 @@ object PetAssets {
                 paintable = indexed && slots.isNotEmpty(),
                 glowPixels = glowLayer(files, width, height, skin),
                 mesh = model?.mesh,
+                geometry = geometryFile(dir)?.let(Files::readString),
             )
             kept = true
             return asset
@@ -469,15 +470,18 @@ object PetAssets {
     }
 
     private fun stripFrames(dir: Path, width: Int, height: Int): Int {
-        val geometry = Files.walk(dir).use { paths ->
+        val geometry = geometryFile(dir) ?: return 1
+        val size = runCatching { geometrySize(geometry) }.getOrNull() ?: return 1
+        return detectVerticalTextureFrameCount(size.first, size.second, width, height).coerceAtLeast(1)
+    }
+
+    private fun geometryFile(dir: Path): Path? =
+        Files.walk(dir).use { paths ->
             paths.filter { it.isRegularFile() }
                 .map { dir.relativize(it).toString().replace('\\', '/') to it }
                 .filter { (name, _) -> name.endsWith(".geo.json") && !name.endsWith("player.geo.json") }
                 .toList()
-        }.minByOrNull { it.first }?.second ?: return 1
-        val size = runCatching { geometrySize(geometry) }.getOrNull() ?: return 1
-        return detectVerticalTextureFrameCount(size.first, size.second, width, height).coerceAtLeast(1)
-    }
+        }.minByOrNull { it.first }?.second
 
     private fun geometrySize(file: Path): Pair<Int, Int>? {
         val root = Files.newBufferedReader(file).use { JsonParser.parseReader(it) }.asJsonObject

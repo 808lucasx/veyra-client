@@ -54,6 +54,7 @@ import gg.veyra.client.launcher.SessionRefresh
 import gg.veyra.client.legal.LegalDocuments
 import gg.veyra.client.network.http.MinecraftLoginGate
 import gg.veyra.client.network.http.PolyAuthorization
+import gg.veyra.client.network.http.isSignInBlocked
 import gg.veyra.client.network.p2p.P2PSessionManager
 import gg.veyra.client.network.websocket.PolyConnection
 import gg.veyra.client.network.websocket.ServerboundPacket
@@ -186,6 +187,7 @@ object VeyraClient {
         step("lobby config preload") { VeyraLobbyConfig.preload() }
         step("party config preload") { VeyraPartyConfig.preload() }
         step("config preload") { VeyraConfig.preload() }
+        step("socials keybind migration") { VeyraConfig.migrateSocialsKeybind() }
         step("window title") { VeyraWindowTitle.refresh() }
         step("main menu config preload") { VeyraMainMenuConfig.preload() }
         step("screens config preload") { VeyraScreensConfig.preload() }
@@ -345,7 +347,7 @@ object VeyraClient {
             runSuspendCatching { CosmeticCatalog.refreshCatalog() }
                 .onFailure { LOGGER.error("Cosmetic catalog refresh failed", it) }
             runSuspendCatching { CosmeticCatalog.refreshPlayer().getOrThrow() }
-                .onFailure { LOGGER.error("Player cosmetics refresh failed", it) }
+                .onFailure { if (!it.isSignInBlocked()) LOGGER.error("Player cosmetics refresh failed", it) }
             //? if >= 1.21.1 {
             runSuspendCatching { CosmeticService.syncLocalActive() }
                 .onFailure { LOGGER.error("Local active cosmetics sync failed", it) }

@@ -40,31 +40,31 @@ pub enum PlusError {
     #[error("no Microsoft account is signed in")]
     NoAccount,
 
-    #[error("Mojang rejected the Poly+ session join (HTTP {status})")]
+    #[error("Mojang rejected the Veyra session join (HTTP {status})")]
     JoinRejected { status: u16 },
 
-    #[error("Poly+ rejected the login for {username} (HTTP {status})")]
+    #[error("Veyra rejected the login for {username} (HTTP {status})")]
     LoginRejected { username: String, status: u16 },
 
-    #[error("Poly+ is off because the Terms of Service and Privacy Policy were declined")]
+    #[error("Veyra is off because the Terms of Service and Privacy Policy were declined")]
     ConsentRequired,
 
-    #[error("Poly+ needs a Microsoft account")]
+    #[error("Veyra needs a Microsoft account")]
     OfflineAccount,
 
-    #[error("Poly+ request failed (HTTP {status}): {body}")]
+    #[error("Veyra request failed (HTTP {status}): {body}")]
     Api { status: u16, body: String },
 
-    #[error("the Poly+ session isn't connected")]
+    #[error("the Veyra session isn't connected")]
     NotConnected,
 
-    #[error("Poly+ refused the request ({code}): {message}")]
+    #[error("Veyra refused the request ({code}): {message}")]
     Rejected { code: String, message: String },
 
-    #[error("could not build the Poly+ client: {0}")]
+    #[error("could not build the Veyra client: {0}")]
     Client(String),
 
-    #[error("could not read the Poly+ asset: {0}")]
+    #[error("could not read the Veyra asset: {0}")]
     Asset(String),
 
     #[error(transparent)]

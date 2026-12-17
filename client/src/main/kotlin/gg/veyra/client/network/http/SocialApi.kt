@@ -5,7 +5,13 @@ import gg.veyra.client.VeyraConfig
 import gg.veyra.client.network.http.responses.BlockedPlayer
 import gg.veyra.client.network.http.responses.Friend
 import gg.veyra.client.network.http.responses.FriendRequest
+import gg.veyra.client.network.http.responses.RedeemReferralRequest
+import gg.veyra.client.network.http.responses.ReferralInfo
+import gg.veyra.client.network.http.responses.ReferralRedeemed
 import gg.veyra.client.utils.runSuspendCatching
+import gg.veyra.libs.ktor.client.request.setBody
+import gg.veyra.libs.ktor.http.ContentType
+import gg.veyra.libs.ktor.http.contentType
 
 object SocialApi {
     suspend fun friendsPage(cursor: String?): Result<CursorPage<Friend>> =
@@ -52,4 +58,14 @@ object SocialApi {
         VeyraClient.HTTP.deleteAuthorized("${VeyraConfig.apiUrl}/social/blocked/$player")
         Unit
     }
+
+    suspend fun referral(): Result<ReferralInfo> =
+        VeyraClient.HTTP.getBodyAuthorized("${VeyraConfig.apiUrl}/v1/social/referral")
+
+    /** Befriends the code's owner. */
+    suspend fun redeemReferral(code: String): Result<ReferralRedeemed> =
+        VeyraClient.HTTP.postBodyAuthorized("${VeyraConfig.apiUrl}/v1/social/referral/redeem") {
+            contentType(ContentType.Application.Json)
+            setBody(RedeemReferralRequest(code))
+        }
 }

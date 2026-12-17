@@ -30,6 +30,8 @@ import gg.veyra.client.network.eos.EosProductUserId
 import gg.veyra.client.network.eos.EosSdkBridge
 import gg.veyra.client.network.eos.EosTickHealth
 import gg.veyra.client.network.http.AccountApi
+import gg.veyra.client.network.http.PolyAuthorization
+import gg.veyra.client.network.http.isSignInBlocked
 import gg.veyra.client.network.http.SessionsApi
 import gg.veyra.client.network.http.responses.SessionInvite
 import gg.veyra.client.network.http.responses.SessionResponse
@@ -103,6 +105,10 @@ object P2PSessionManager {
         "Veyra multiplayer is off until you accept the Terms of Service and Privacy Policy."
     private const val RESTART_REQUIRED =
         "Restart your game to turn Veyra multiplayer back on."
+    private const val SESSION_REJECTED =
+        "Veyra multiplayer is waiting for your Minecraft account to sign in again."
+    private const val SIGN_IN_LIMITED =
+        "Minecraft is limiting sign-ins right now. Wait a few minutes, then press Try again in Socials."
 
     private const val AUTH_READY_TIMEOUT_MS = 15_000L
     // EOS Connect auth expires after an hour, and gg.sona.eos doesn't expose EOS_Connect_AddNotifyAuthExpiration
@@ -454,16 +460,24 @@ object P2PSessionManager {
             authJob = VeyraClient.SCOPE.launch {
                 var failures = 0
                 while (isCurrent(bridge)) {
+                    if (PolyAuthorization.isSignInBlocked()) {
+                        if (_status.value != EosStatus.Ready) _status.value = EosStatus.Failed(signInBlockedReason())
+                        delay(5_000L)
+                        continue
+                    }
                     if (authenticateOnce(bridge, failures)) {
                         failures = 0
                         delay(AUTH_REFRESH_INTERVAL_MS.milliseconds)
-                    } else {
+                    } else if (!PolyAuthorization.isSignInBlocked()) {
                         delay(reconnectDelay(++failures).milliseconds)
                     }
                 }
             }
         }
     }
+
+    private fun signInBlockedReason(): String =
+        if (PolyAuthorization.isSessionRejected()) SESSION_REJECTED else SIGN_IN_LIMITED
 
     private suspend fun authenticateOnce(bridge: EosSdkBridge, failures: Int): Boolean {
         // a failed refresh shouldn't kill a login that is still valid
@@ -481,6 +495,10 @@ object P2PSessionManager {
 
         val user = EosConnectAuth.login(bridge).getOrElse {
             if (!isCurrent(bridge)) return false
+            if (it.isSignInBlocked()) {
+                if (!refreshing) _status.value = EosStatus.Failed(signInBlockedReason())
+                return false
+            }
             if (failures == 0) {
                 EosFailureDiagnosis
                     .explain(EosFailureDiagnosis.openFileDescriptors(), PolyConnection.isConnected)

@@ -38,6 +38,11 @@ class PlayerSignalRecord internal constructor() {
         private set
     internal var forward = 0f
         private set
+    /** Which armour is worn, as bits of [gg.veyra.client.lunar.LunarPose]. */
+    internal var armor = 0
+    /** How many blocks of water are above the player's eyes, and whether something solid lies on top of it. */
+    internal var surfaceDistance = 0f
+    internal var surfaceBlocked = false
     private var prevLateral = 0f
     private var prevForward = 0f
     private var curLateral = 0f

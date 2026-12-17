@@ -9,9 +9,11 @@ import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import gg.veyra.client.VeyraConfig
 import gg.veyra.client.gui.RamGuideScreen
 import gg.veyra.client.utils.ClientPlatform
-//? if > 1.8.9 && < 26.4 {
+//? if > 1.8.9 {
+//~ if >= 26.4 'oshi.SystemInfo' -> 'oshi.spi.SystemInfoFactory'
 import oshi.SystemInfo
 import oshi.hardware.GlobalMemory
+//~ if >= 26.4 'oshi.util.platform.mac.SysctlUtil' -> 'oshi.ffm.util.platform.mac.SysctlUtilFFM as SysctlUtil'
 import oshi.util.platform.mac.SysctlUtil
 //?} else {
 /*import com.sun.management.OperatingSystemMXBean
@@ -295,9 +297,10 @@ object JvmAdvisor {
     private fun isZgc(): Boolean =
         ManagementFactory.getGarbageCollectorMXBeans().any { it.name.startsWith("ZGC") }
 
-    //? if > 1.8.9 && < 26.4 {
+    //? if > 1.8.9 {
     private fun hostMemory(): HostMemory? = runCatching {
         val mb = 1024L * 1024L
+        //~ if >= 26.4 'SystemInfo()' -> 'SystemInfoFactory.create()'
         val memory = SystemInfo().hardware.memory
         val totalMb = memory.total / mb
         val availableMb = memory.available / mb

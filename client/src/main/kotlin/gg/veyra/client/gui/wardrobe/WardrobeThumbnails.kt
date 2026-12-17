@@ -57,7 +57,7 @@ internal fun CosmeticThumbnail(
     emoteId: Int? = null,
     animate: Boolean = false,
 ) {
-    val framing = cosmeticPreviewFraming(type)
+    val framing = remember(source, type) { cosmeticPreviewFraming(type, source) }
     Box(modifier) {
         if (checker) CheckerThumbnail(Modifier.fillMaxSize())
         val emote = emoteId?.takeIf { type == CosmeticType.Emote }
@@ -111,19 +111,32 @@ internal fun EmoteThumbnail(emoteId: Int, animate: Boolean, modifier: Modifier) 
     )
 }
 
-private fun needsLivePreview(type: CosmeticType, source: PlayerPreviewSource): Boolean {
+internal fun needsLivePreview(type: CosmeticType, source: PlayerPreviewSource): Boolean {
     if (type == CosmeticType.Aura) return true
     val override = source as? PlayerPreviewSource.Override ?: return false
-    if (override.capeCosmeticId?.let(CosmeticAssetCache::isCapeAnimated) == true) return true
-    if (override.pet?.isAnimated == true) return true
-    return override.equipment.equipped().any { it.cosmetic.scene.isAnimated }
+    return override.moves()
 }
 
-private data class PreviewFraming(val yawDeg: Float, val modelScale: Float, val verticalAnchor: Float)
+/** Whether what is worn changes while the player stands still. */
+internal fun PlayerPreviewSource.Override.moves(): Boolean =
+    capeCosmeticId?.let(CosmeticAssetCache::isCapeAnimated) == true || pet?.isAnimated == true ||
+        equipment.equipped().any { it.cosmetic.scene.isAnimated || it.cosmetic.scene.hasParticles }
+
+internal data class PreviewFraming(val yawDeg: Float, val modelScale: Float, val verticalAnchor: Float)
 
 internal const val FRONT_YAW_DEG = 180f + 22.9f
 internal const val BACK_YAW_DEG = 22.9f
 internal const val STORE_PREVIEW_FADE_FRACTION = 0.22f
+
+/** How to show [source], which wears only a cosmetic of this [type], so that the cosmetic can be seen as a whole. */
+internal fun cosmeticPreviewFraming(type: CosmeticType, source: PlayerPreviewSource?): PreviewFraming =
+    cosmeticPreviewFraming(type).placed(type, source)
+
+internal fun PreviewFraming.placed(type: CosmeticType, source: PlayerPreviewSource?): PreviewFraming {
+    val equipment = source?.equipment() ?: return this
+    if (type == CosmeticType.Cape) return this
+    return copy(yawDeg = if (showsBack(type, equipment)) BACK_YAW_DEG else FRONT_YAW_DEG).fit(source)
+}
 
 private fun cosmeticPreviewFraming(type: CosmeticType): PreviewFraming = when (type) {
     CosmeticType.Hat, CosmeticType.Glasses -> PreviewFraming(FRONT_YAW_DEG, 1.0f, 1.5f)

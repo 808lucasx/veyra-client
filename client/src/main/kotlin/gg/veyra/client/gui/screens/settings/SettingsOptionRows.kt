@@ -37,15 +37,14 @@ internal object SettingsOptionRows {
         }
     }
 
-    //? if >= 26.2 {
+    //? if >= 26.4 {
+    /*// cycle buttons set options directly on 26.4, without a value setter
+    private fun assign(option: OptionInstance<Any>, value: Any) = option.set(value)
+    *///?} elif >= 26.2 {
     @Suppress("UNCHECKED_CAST")
     private fun assign(option: OptionInstance<Any>, value: Any) {
-        //? if >= 26.4 {
-        /*option.set(value)
-        *///?} else {
         val values: Any = option.values()
         if (values is OptionInstance.CycleableValueSet<*>) (values as OptionInstance.CycleableValueSet<Any>).valueSetter().set(option, value) else option.set(value)
-        //?}
     }
     //?} else {
     /*private fun assign(option: OptionInstance<Any>, value: Any) {
@@ -93,19 +92,13 @@ internal object SettingsOptionRows {
             val current = option.get()
             if (current is Boolean && list.size == 2 && list.all { it is Boolean }) {
                 return SettingKind.Toggle(current) {
-                    //? if >= 26.4 {
-                    /*option.set(it)
-                    *///?} else {
+                    //~ if >= 26.4 'cycle.valueSetter().set(option, it)' -> 'option.set(it)'
                     cycle.valueSetter().set(option, it)
-                    //?}
                     save()
                 }
             }
-            //? if >= 26.4 {
-            /*return choice(option, list, caption) { option.set(it) }
-            *///?} else {
+            //~ if >= 26.4 'cycle.valueSetter().set(option, it)' -> 'option.set(it)'
             return choice(option, list, caption) { cycle.valueSetter().set(option, it) }
-            //?}
         }
         if (values is OptionInstance.SliderableEnum<*>) return choice(option, values.values() as List<Any>, caption) { option.set(it) }
         if (values is OptionInstance.SliderableValueSet<*>) return slider(option, values as OptionInstance.SliderableValueSet<Any>, caption)
@@ -228,7 +221,8 @@ internal object SettingsOptionRows {
 
     private fun hint(option: OptionInstance<Any>): String? = runCatching {
         val tooltip = (option as Any as SettingsOptionInstanceAccessor).`veyra$tooltip`().apply(option.get()) ?: return null
-        gg.veyra.client.utils.tooltipMessage(tooltip).string.takeIf { it.isNotBlank() }
+        //~ if >= 26.4 '`veyra$message`().string.takeIf' -> '`veyra$messages`().firstOrNull()?.string?.takeIf'
+        (tooltip as Any as SettingsTooltipAccessor).`veyra$message`().string.takeIf { it.isNotBlank() }
     }.getOrNull()
 
     private fun save() = Minecraft.getInstance().options.save()

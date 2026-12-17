@@ -93,6 +93,7 @@ internal fun PreviewPanel(
     onStatus: (String) -> Unit = {},
 ) {
     var panelHeight by remember { mutableIntStateOf(0) }
+    var panelWidth by remember { mutableIntStateOf(0) }
     var headerHeight by remember { mutableIntStateOf(0) }
     val (title, subtitle) = heading ?: selected?.let { it.name to it.collection } ?: (null to null)
     val hasHeader = title != null || status != null
@@ -100,7 +101,10 @@ internal fun PreviewPanel(
     val previewShift = if (hasHeader) (headerHeight - (panelHeight - previewHeightPx) / 2).coerceAtLeast(0) else 0
     Box(
         modifier = modifier.themedSurface(SurfaceKind.Card, PolyTheme.shape(12.dp), glass = false)
-            .onSizeChanged { panelHeight = it.height },
+            .onSizeChanged {
+                panelHeight = it.height
+                panelWidth = it.width
+            },
     ) {
         val hasHeadCosmetic = selectionPreview?.hasHeadCosmetic
             ?: CosmeticCatalog.localEquipped().equipped.containsKey(BodySlot.Hat)
@@ -110,12 +114,18 @@ internal fun PreviewPanel(
         LaunchedEffect(tryOn, bonuses) { tryOn.bonuses = bonuses }
         val discovered by DiscoveredBonuses.bonuses.collectAsState()
         val bonusLine = remember(bonuses, discovered) { bonusLine(bonuses, discovered) }
+        val source = selectionPreview?.source ?: PlayerPreviewSource.LocalLive
+        val framing = rememberWornFraming(
+            source,
+            if (hasHeadCosmetic) PreviewFraming(FRONT_YAW_DEG, HAT_MODEL_SCALE, HAT_ANCHOR) else PreviewFraming(FRONT_YAW_DEG, BODY_MODEL_SCALE, BODY_ANCHOR),
+            panelWidth / previewHeightPx.toFloat(),
+        )
         PlayerPreview(
             Modifier.align(Alignment.Center).offset { IntOffset(0, previewShift) }.fillMaxWidth().height(PREVIEW_HEIGHT),
-            source = selectionPreview?.source ?: PlayerPreviewSource.LocalLive,
+            source = source,
             autoSpin = false,
-            modelScale = if (hasHeadCosmetic) HAT_MODEL_SCALE else BODY_MODEL_SCALE,
-            verticalAnchor = if (hasHeadCosmetic) HAT_ANCHOR else BODY_ANCHOR,
+            modelScale = framing.modelScale,
+            verticalAnchor = framing.verticalAnchor,
             initialYaw = FRONT_YAW_DEG,
             live = true,
             rotation = rotation,

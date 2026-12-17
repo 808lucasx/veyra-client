@@ -2,13 +2,17 @@ package gg.veyra.client.render
 
 import gg.veyra.client.cosmetics.signals.PlayerSignalRecord
 import gg.veyra.client.cosmetics.signals.PlayerSignals
+import net.minecraft.resources.Identifier
 
 //? if >= 1.21.4 {
+import net.minecraft.client.renderer.entity.state.AvatarRenderState
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState
+import net.minecraft.world.entity.player.PlayerModelType
 //?}
 
 //? if = 1.21.1 {
 /*import net.minecraft.client.player.AbstractClientPlayer
+import net.minecraft.client.resources.PlayerSkin
 import gg.veyra.client.gui.preview.PlayerPreviewRenderer
 import gg.veyra.client.gui.preview.PreviewTryOn
 *///?}
@@ -28,6 +32,9 @@ data class PlayerRenderContext(
     val isInvisible: Boolean,
     val signals: PlayerSignalRecord = PlayerSignals.NEUTRAL,
     val walkAnimationDistance: Float = 0f,
+    /** The player's skin, for cosmetics that wear it themselves. */
+    val skin: Identifier? = null,
+    val slim: Boolean = false,
 ) {
     companion object {
         //? if >= 1.21.4 {
@@ -38,6 +45,8 @@ data class PlayerRenderContext(
             walkAnimationDistance = state.walkAnimationPos,
             swimAmount = state.swimAmount,
             isInvisible = state.isInvisible,
+            skin = (state as? AvatarRenderState)?.skin?.body()?.texturePath(),
+            slim = (state as? AvatarRenderState)?.skin?.model() == PlayerModelType.SLIM,
         )
         //?} elif = 1.21.1 {
         /*fun from(
@@ -52,6 +61,8 @@ data class PlayerRenderContext(
             walkAnimationDistance = player.walkAnimation.position(partialTicks),
             swimAmount = player.getSwimAmount(partialTicks),
             isInvisible = player.isInvisible,
+            skin = player.skin.texture(),
+            slim = player.skin.model() == PlayerSkin.Model.SLIM,
         )
         *///?} else {
         /*@JvmStatic
@@ -67,7 +78,11 @@ data class PlayerRenderContext(
             walkAnimationDistance = player.walkAnimationProgress - player.walkAnimationSpeed * (1f - partialTicks),
             swimAmount = 0f,
             isInvisible = player.isInvisible,
+            skin = player.skinTextureLocation,
+            slim = player.modelType == SLIM_MODEL,
         )
+
+        const val SLIM_MODEL = "slim"
         *///?}
 
         private fun from(
@@ -77,6 +92,8 @@ data class PlayerRenderContext(
             walkAnimationDistance: Float,
             swimAmount: Float,
             isInvisible: Boolean,
+            skin: Identifier?,
+            slim: Boolean,
         ): PlayerRenderContext = PlayerRenderContext(
             ageInTicks = ageInTicks,
             walkAnimationSpeed = walkAnimationSpeed,
@@ -87,6 +104,8 @@ data class PlayerRenderContext(
             isInvisible = isInvisible,
             signals = signals,
             walkAnimationDistance = walkAnimationDistance,
+            skin = skin,
+            slim = slim,
         )
     }
 }

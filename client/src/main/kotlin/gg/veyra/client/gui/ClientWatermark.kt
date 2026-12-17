@@ -30,6 +30,8 @@ import org.polyfrost.oneconfig.api.ui.v1.platform.OneConfigComposeOptions
 import org.polyfrost.design.ui.theme.PolyTheme
 import gg.veyra.client.VeyraConfig
 import gg.veyra.client.utils.ClientPlatform
+//? if >= 26.4
+//import gg.veyra.client.lobby.LobbyCompat
 import kotlin.math.abs
 
 //? if > 1.8.9 {
@@ -101,8 +103,10 @@ object ClientWatermark {
         val mc = Minecraft.getInstance()
         val window = mc.window
         return Pair(
-            (gg.veyra.client.utils.rawMouseX() * screen.width / window.screenWidth.coerceAtLeast(1)).toFloat(),
-            (gg.veyra.client.utils.rawMouseY() * screen.height / window.screenHeight.coerceAtLeast(1)).toFloat(),
+            //~ if >= 26.4 'mc.mouseHandler.xpos()' -> 'LobbyCompat.mouseX(mc)'
+            (mc.mouseHandler.xpos() * screen.width / window.screenWidth.coerceAtLeast(1)).toFloat(),
+            //~ if >= 26.4 'mc.mouseHandler.ypos()' -> 'LobbyCompat.mouseY(mc)'
+            (mc.mouseHandler.ypos() * screen.height / window.screenHeight.coerceAtLeast(1)).toFloat(),
         )
     }
 

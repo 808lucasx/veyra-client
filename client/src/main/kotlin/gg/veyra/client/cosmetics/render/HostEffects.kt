@@ -16,6 +16,9 @@ internal interface EffectSource {
     val quadCount: Int
 
     fun computeFor(frame: Int): Boolean
+
+    /** Whether it can have quads of this texture. */
+    fun uses(texture: Int, additive: Boolean): Boolean = true
 }
 
 internal object EffectMedia {

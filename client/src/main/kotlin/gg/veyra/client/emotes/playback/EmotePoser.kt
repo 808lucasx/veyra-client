@@ -2,11 +2,12 @@ package gg.veyra.client.emotes.playback
 
 //? if > 1.8.9 {
 import net.minecraft.client.model.geom.ModelPart
+import org.joml.Matrix4f
+import gg.veyra.client.lunar.LunarEmote
 import gg.veyra.client.render.PolyPlayerModel as PlayerModel
 
 //? if = 1.21.1 {
-/*import org.joml.Matrix4f
-import gg.veyra.client.cosmetics.access.PlayerModelRootAccess
+/*import gg.veyra.client.cosmetics.access.PlayerModelRootAccess
 *///?}
 
 object EmotePoser {
@@ -47,6 +48,39 @@ object EmotePoser {
         model.rightPants.copyFrom(model.rightLeg)
         model.leftPants.copyFrom(model.leftLeg)
         *///?}
+    }
+
+    /** Moves the hidden parts with the bones of a Lunar emote, for what is attached to them. Limbs follow their lower half. */
+    internal fun follow(model: PlayerModel, pose: FloatArray) {
+        follow(model.head, pose, LunarEmote.HEAD)
+        follow(model.body, pose, LunarEmote.CHEST)
+        follow(model.rightArm, pose, LunarEmote.RIGHT_WRIST)
+        follow(model.leftArm, pose, LunarEmote.LEFT_WRIST)
+        follow(model.rightLeg, pose, LunarEmote.RIGHT_ANKLE)
+        follow(model.leftLeg, pose, LunarEmote.LEFT_ANKLE)
+        root(model).resetPose()
+        //? if >= 1.21.4 {
+        model.hat.resetPose()
+        //?} else {
+        /*model.hat.copyFrom(model.head)
+        *///?}
+    }
+
+    private val followed = Matrix4f()
+    private val place = PartTransform()
+
+    private fun follow(part: ModelPart, pose: FloatArray, bone: Int) {
+        val rest = part.initialPose
+        place.decompose(LunarEmote.part(pose, bone, rest.x, rest.y, rest.z, followed))
+        part.x = place.x
+        part.y = place.y
+        part.z = place.z
+        part.xRot = place.xRot
+        part.yRot = place.yRot
+        part.zRot = place.zRot
+        part.xScale = place.xScale
+        part.yScale = place.yScale
+        part.zScale = place.zScale
     }
 
     //? if >= 1.21.4 {
@@ -121,6 +155,7 @@ import org.joml.Matrix4f
 import gg.veyra.client.cosmetics.access.ModelPartScaleAccess
 import gg.veyra.client.cosmetics.access.PlayerEmotesAccess
 import gg.veyra.client.cosmetics.access.PlayerModelRootAccess
+import gg.veyra.client.lunar.LunarEmote
 import gg.veyra.client.render.PlayerRenderContext
 import gg.veyra.client.render.PolyPlayerModel as PlayerModel
 
@@ -193,6 +228,25 @@ object EmotePoser {
         apply(scene, EmoteScene.LEFT_LEG, model.leftLeg)
         apply(scene, EmoteScene.ROOT, access.`veyra$root`())
         followHead(model, scene, access, allowsVanillaPose)
+    }
+
+    internal fun follow(model: PlayerModel, pose: FloatArray) {
+        val access = model as PlayerModelRootAccess
+        follow(access, model.head, pose, LunarEmote.HEAD)
+        follow(access, model.body, pose, LunarEmote.CHEST)
+        follow(access, model.rightArm, pose, LunarEmote.RIGHT_WRIST)
+        follow(access, model.leftArm, pose, LunarEmote.LEFT_WRIST)
+        follow(access, model.rightLeg, pose, LunarEmote.RIGHT_ANKLE)
+        follow(access, model.leftLeg, pose, LunarEmote.LEFT_ANKLE)
+        access.`veyra$resetPart`(access.`veyra$root`())
+        copyPose(model.head, model.hat)
+    }
+
+    private val followed = Matrix4f()
+
+    private fun follow(access: PlayerModelRootAccess, part: ModelPart, pose: FloatArray, bone: Int) {
+        access.`veyra$copyRest`(part, rest)
+        part.setPose(LunarEmote.part(pose, bone, rest[0], rest[1], rest[2], followed))
     }
 
     private fun feed(scene: EmoteScene, access: PlayerModelRootAccess, index: Int, part: ModelPart) {

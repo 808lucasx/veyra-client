@@ -24,11 +24,8 @@ internal object PauseText {
     private fun flatten(component: Component, out: StringBuilder) {
         when (val contents = component.contents) {
             is TranslatableContents -> out.append(translate(contents))
-            //? if >= 26.4 {
-            /*else -> contents.visitUnbounded(FormattedText.ContentConsumer<Unit> { text ->
-            *///?} else {
+            //~ if >= 26.4 'contents.visit(' -> 'contents.visitUnbounded('
             else -> contents.visit(FormattedText.ContentConsumer<Unit> { text ->
-            //?}
                 out.append(text)
                 Optional.empty()
             })
@@ -43,11 +40,8 @@ internal object PauseText {
         val out = StringBuilder()
         return try {
             (TranslatableContents(contents.key, contents.fallback, args) as TranslatableContentsInvoker)
-                //? if >= 26.4 {
-                /*.`veyra$decomposeTemplate`(template) { out.append(it.getString(Int.MAX_VALUE)) }
-                *///?} else {
+                //~ if >= 26.4 'it.string' -> 'it.getString(Int.MAX_VALUE)'
                 .`veyra$decomposeTemplate`(template) { out.append(it.string) }
-                //?}
             out.toString()
         } catch (_: TranslatableFormatException) {
             template

@@ -7,15 +7,18 @@ import org.polyfrost.plusrenderer.Renderer
 import gg.veyra.VeyraConstants
 import gg.veyra.client.CosmeticMotion
 import gg.veyra.client.VeyraCosmeticsConfig
+import gg.veyra.client.cosmetics.render.COSMETIC_RUN
 import gg.veyra.client.cosmetics.render.CosmeticSkin
 import gg.veyra.client.cosmetics.render.CosmeticWearers
 
 import gg.veyra.client.cosmetics.render.EffectSource
 import gg.veyra.client.cosmetics.render.HostEffects
 import gg.veyra.client.cosmetics.render.PreviewEffects
+import gg.veyra.client.cosmetics.render.WEARER_SKIN_RUN
 import gg.veyra.client.cosmetics.signals.PlayerSignalRecord
 import gg.veyra.client.cosmetics.signals.PlayerSignals
 import gg.veyra.client.gui.preview.PreviewTryOn
+import gg.veyra.client.lunar.LunarRig
 import gg.veyra.client.render.Pose
 import gg.veyra.client.render.VertexConsumer
 import gg.veyra.client.utils.CosmeticClock
@@ -50,6 +53,7 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
     private val bones: IntArray
     private val runs: IntArray
     private val effects: HostEffects
+    private val companion: LunarCompanion?
 
     val isEmpty: Boolean
 
@@ -100,8 +104,11 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
             playAt = if (shared) layout[Renderer.INPUT_PLAY_AT] else -1
             roleAt = if (shared) layout[Renderer.INPUT_ROLE_AT] else -1
             stride = layout[Renderer.INPUT_STRIDE]
-            isEmpty = renderer.buildSkin() == 0
-            val skin = CosmeticSkin(
+            companion = runCatching { asset.companion() }
+                .onFailure { LOGGER.error("Could not read the Lunar program of pet cosmetic {}", asset.id, it) }.getOrNull()
+            val rig = companion?.rig
+            isEmpty = if (rig != null) rig.faces == 0 else renderer.buildSkin() == 0
+            val skin = if (rig != null) lunarSkin(rig) else CosmeticSkin(
                 renderer.skinPositions(),
                 renderer.skinNormals(),
                 renderer.skinUvs(),
@@ -116,18 +123,40 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
             glow = skin.glow
             bones = skin.bones
             runs = skin.runs
-            val output = IntArray(Renderer.LAYOUT_INTS)
-            renderer.outputLayout(sections, output)
-            boneCount = output[Renderer.LAYOUT_BONES]
-            runsAt = output[Renderer.LAYOUT_RUNS_AT]
-            colorwayAt = output[Renderer.LAYOUT_COLORWAY_AT]
-            outStride = output[Renderer.LAYOUT_STRIDE]
+            if (rig != null) {
+                boneCount = rig.boneCount()
+                runsAt = boneCount * ROOT_FLOATS
+                colorwayAt = runsAt + runs.size / 4
+                outStride = colorwayAt + 1
+            } else {
+                val output = IntArray(Renderer.LAYOUT_INTS)
+                renderer.outputLayout(sections, output)
+                boneCount = output[Renderer.LAYOUT_BONES]
+                runsAt = output[Renderer.LAYOUT_RUNS_AT]
+                colorwayAt = output[Renderer.LAYOUT_COLORWAY_AT]
+                outStride = output[Renderer.LAYOUT_STRIDE]
+            }
             input = FloatArray(stride * INITIAL_ROWS)
             out = FloatArray(outStride * INITIAL_ROWS)
         } catch (ex: RuntimeException) {
             renderer.close()
             throw ex
         }
+    }
+
+    /** Whether part of it wears the owner's skin, which is drawn apart as [WEARER_SKIN_RUN]. */
+    val wearsSkin: Boolean get() = companion != null && runs.size > 4
+
+    private fun lunarSkin(rig: LunarRig): CosmeticSkin {
+        val own = rig.faces - rig.skinFaces
+        val runs = if (rig.skinFaces == 0) intArrayOf(SLOT, 0, own, 0) else intArrayOf(SLOT, 0, own, 0, SLOT, own, rig.skinFaces, 0)
+        return CosmeticSkin(rig.positions, rig.normals, rig.uvs, ByteArray(rig.faces * 4), rig.vertexBones, runs, rig.boneCount())
+    }
+
+    private fun poseLunar(companion: LunarCompanion, wearer: Long, clock: Double, preview: Boolean, from: FloatArray, base: Int, to: FloatArray, at: Int) {
+        for (i in variableIds.indices) LUNAR_VARIABLES[i] = from[base + variablesAt + variableIds[i]]
+        companion.pose(wearer, clock, preview, VeyraCosmeticsConfig.cosmeticMotion, LUNAR_VARIABLES, 0, from, base + rootAt, base + signalsAt, to, at)
+        to[at + colorwayAt] = -1f
     }
 
     fun begin(frame: Int, shiftX: Float, shiftY: Float, shiftZ: Float) {
@@ -194,7 +223,11 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
     private fun frameRows(clock: Double) {
         try {
             syncMotion()
-            renderer.frameWearersShaped(clock, wearers, rows, sections, input, Renderer.CORE_SPACE, out)
+            if (companion != null) {
+                for (row in 0 until rows) poseLunar(companion, wearers[row], clock, false, input, row * stride, out, row * outStride)
+            } else {
+                renderer.frameWearersShaped(clock, wearers, rows, sections, input, Renderer.CORE_SPACE, out)
+            }
             computedFrame = frame
             computedClock = clock
         } catch (ex: RuntimeException) {
@@ -217,10 +250,11 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
         return out[row * outStride + colorwayAt].toInt()
     }
 
-    fun emit(row: Int, pose: Pose, buffer: VertexConsumer, light: Int, overlay: Int) {
+    /** [run] is [COSMETIC_RUN] for the pet itself, or [WEARER_SKIN_RUN] for the parts that wear its owner's skin. */
+    fun emit(row: Int, pose: Pose, buffer: VertexConsumer, light: Int, overlay: Int, run: Int = COSMETIC_RUN) {
         if (!ready(row)) return
         SHIFT.translation(shiftX, shiftY, shiftZ)
-        draw(out, row * outStride, computedClock, pose, buffer, light, overlay, SHIFT)
+        draw(out, row * outStride, computedClock, pose, buffer, light, overlay, SHIFT, run)
     }
 
     fun emitPlaced(row: Int, placement: Matrix4f, pose: Pose, buffer: VertexConsumer, light: Int, overlay: Int) {
@@ -258,9 +292,9 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
             return out[colorwayAt].toInt()
         }
 
-        fun emit(pose: Pose, buffer: VertexConsumer, light: Int, overlay: Int) {
+        fun emit(pose: Pose, buffer: VertexConsumer, light: Int, overlay: Int, run: Int = COSMETIC_RUN) {
             if (failed || !ready) return
-            draw(out, 0, clock, pose, buffer, light, overlay, UNPLACED)
+            draw(out, 0, clock, pose, buffer, light, overlay, UNPLACED, run)
         }
     }
 
@@ -285,7 +319,11 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
             syncCombat(wearer, combat)
             paintEffects(wearer, asset.colorway, colors)
             firePreview(preview)
-            renderer.frameWearersShaped(clock, preview.ids, 1, sections, preview.input, Renderer.CORE_SPACE, preview.out)
+            if (companion != null) {
+                poseLunar(companion, wearer, clock, true, preview.input, 0, preview.out, 0)
+            } else {
+                renderer.frameWearersShaped(clock, preview.ids, 1, sections, preview.input, Renderer.CORE_SPACE, preview.out)
+            }
             preview.clock = clock
             preview.ready = true
         } catch (ex: RuntimeException) {
@@ -379,6 +417,7 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
     fun forget(wearer: Long) {
         combatSent.remove(wearer)
         paints.remove(wearer)
+        companion?.forget(wearer)
         try {
             renderer.forgetWearer(wearer)
         } catch (closed: IllegalStateException) {
@@ -427,6 +466,7 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
         light: Int,
         overlay: Int,
         base: Matrix4f,
+        only: Int = COSMETIC_RUN,
     ) {
         val frames = asset.frames
         val vScale = 1f / frames
@@ -441,6 +481,7 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
         var current = -1
         var b = 0
         for (run in 0 until runs.size / 4) {
+            if (wearsSkin && (run == WEARER_SKIN_RUN) != (only == WEARER_SKIN_RUN)) continue
             val vOffset = source[offsets + run] * vScale + strip
             val start = runs[run * 4 + 1] * 4
             val end = start + runs[run * 4 + 2] * 4
@@ -527,10 +568,11 @@ internal class PetScene(private val asset: PetAsset) : AutoCloseable {
         private const val NO_PLAY = -1f
         private const val SLOT = 0
         private const val INITIAL_ROWS = 4
-        private const val STRIP_FRAME_SECONDS = 0.2
+        private const val STRIP_FRAME_SECONDS = 0.1
         private const val WHITE = -1
         private const val PREVIEW_BODY_BLOCKS = 0.5f
         private val PREVIEW_WEARERS = HashMap<Long, Long>()
+        private val LUNAR_VARIABLES = FloatArray(PetVariables.NAMES.size)
         private val PREVIEW_VARIABLES = FloatArray(PetVariables.NAMES.size)
         private val LOGGER: Logger = LoggerFactory.getLogger("${VeyraConstants.ID}/pets")
         private val MATRIX = Matrix4f()

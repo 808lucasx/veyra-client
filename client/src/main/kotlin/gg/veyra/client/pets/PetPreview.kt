@@ -3,7 +3,9 @@ package gg.veyra.client.pets
 import net.minecraft.resources.Identifier
 import org.joml.Matrix4f
 import gg.veyra.client.cosmetics.colors.CosmeticColors
+import gg.veyra.client.cosmetics.render.COSMETIC_RUN
 import gg.veyra.client.cosmetics.render.CosmeticEffects
+import gg.veyra.client.cosmetics.render.WEARER_SKIN_RUN
 import gg.veyra.client.cosmetics.signals.PlayerSignals
 import gg.veyra.client.gui.preview.PreviewTryOn
 import gg.veyra.client.render.PoseStack
@@ -147,9 +149,10 @@ object PetPreview {
     private class PreviewDraw : SubmitNodeCollector.CustomGeometryRenderer {
         var preview: PetScene.Preview? = null
         var light = 0
+        var run = COSMETIC_RUN
 
         override fun render(pose: Pose, buffer: VertexConsumer) {
-            preview?.emit(pose, buffer, light, OverlayTexture.NO_OVERLAY)
+            preview?.emit(pose, buffer, light, OverlayTexture.NO_OVERLAY, run)
         }
     }
 
@@ -163,6 +166,7 @@ object PetPreview {
         leftHanded: Boolean,
         limbSwing: Float,
         limbAmount: Float,
+        skin: Identifier?,
     ) {
         val asset = PetAssets.current(pet)
         val scene = asset.scene() ?: return
@@ -176,6 +180,9 @@ object PetPreview {
         poseStack.pushPose()
         poseStack.translate(side, 0f, 0f)
         collector.submitCustomGeometry(poseStack, PetRenderHook.renderType(texture), nextDraw(preview, light))
+        if (scene.wearsSkin && skin != null) {
+            collector.submitCustomGeometry(poseStack, PetRenderHook.renderType(skin), nextDraw(preview, light, WEARER_SKIN_RUN))
+        }
         asset.glowTexture?.let { glow ->
             collector.submitCustomGeometry(poseStack, PetRenderHook.glowType(glow), nextDraw(preview, FULL_BRIGHT))
         }
@@ -183,12 +190,13 @@ object PetPreview {
         poseStack.popPose()
     }
 
-    private fun nextDraw(preview: PetScene.Preview, light: Int): PreviewDraw {
+    private fun nextDraw(preview: PetScene.Preview, light: Int, run: Int = COSMETIC_RUN): PreviewDraw {
         if (used >= draws.size) draws += PreviewDraw()
         val draw = draws[used]
         used = (used + 1) % MAX_PENDING
         draw.preview = preview
         draw.light = light
+        draw.run = run
         return draw
     }
 
@@ -203,10 +211,10 @@ object PetPreview {
     }
 
     @JvmStatic
-    fun renderEquipped(source: PlayerPreviewSource, poseStack: PoseStack, buffers: MultiBufferSource, yawDegrees: Float) {
+    fun renderEquipped(source: PlayerPreviewSource, poseStack: PoseStack, buffers: MultiBufferSource, yawDegrees: Float, skin: Identifier?) {
         val asset = equipped(source) ?: return
         val leftHanded = source == PlayerPreviewSource.LocalLive && Minecraft.getInstance().options.mainHand().get() == HumanoidArm.LEFT
-        render(asset, poseStack, buffers, yawDegrees, leftHanded, 0f, 0f)
+        render(asset, poseStack, buffers, yawDegrees, leftHanded, 0f, 0f, skin)
     }
 
     @JvmStatic
@@ -218,6 +226,7 @@ object PetPreview {
         leftHanded: Boolean,
         limbSwing: Float,
         limbAmount: Float,
+        skin: Identifier?,
     ) {
         val asset = PetAssets.current(pet)
         val scene = asset.scene() ?: return
@@ -231,6 +240,9 @@ object PetPreview {
         poseStack.pushPose()
         poseStack.translate(side, 0f, 0f)
         preview.emit(poseStack.last(), buffers.getBuffer(PetRenderHook.renderType(texture)), FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
+        if (scene.wearsSkin && skin != null) {
+            preview.emit(poseStack.last(), buffers.getBuffer(PetRenderHook.renderType(skin)), FULL_BRIGHT, OverlayTexture.NO_OVERLAY, WEARER_SKIN_RUN)
+        }
         asset.glowTexture?.let { glow ->
             preview.emit(poseStack.last(), buffers.getBuffer(PetRenderHook.glowType(glow)), FULL_BRIGHT, OverlayTexture.NO_OVERLAY)
         }
@@ -244,7 +256,7 @@ object PetPreview {
     private val modelView = BufferUtils.createFloatBuffer(16)
 
     @JvmStatic
-    fun draw(pet: PetAsset, yawDegrees: Float) {
+    fun draw(pet: PetAsset, yawDegrees: Float, skin: Identifier?) {
         val asset = PetAssets.current(pet)
         val scene = asset.scene() ?: return
         val seated = seat(asset, yawDegrees, false, 0f, 0f)
@@ -263,6 +275,7 @@ object PetPreview {
         poses.translate(side, 0f, 0f)
         val pose = poses.last()
         VertexConsumer.draw(texture, PetTextures.isTranslucent(texture)) { buffer -> preview.emit(pose, buffer, FULL_BRIGHT, 0) }
+        if (scene.wearsSkin && skin != null) VertexConsumer.draw(skin, true) { buffer -> preview.emit(pose, buffer, FULL_BRIGHT, 0, WEARER_SKIN_RUN) }
         asset.glowTexture?.let { glow ->
             VertexConsumer.draw(glow, true, additive = true) { buffer -> preview.emit(pose, buffer, FULL_BRIGHT, 0) }
         }

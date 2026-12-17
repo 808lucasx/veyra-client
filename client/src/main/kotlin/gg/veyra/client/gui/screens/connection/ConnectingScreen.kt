@@ -122,17 +122,9 @@ class ConnectingScreen(shell: ScreenShell, val vanilla: ConnectScreen) :
     }
 
     //? if >= 26.1 {
-    //? if >= 26.4 {
-    /*override fun extractRenderState(ctx: GuiGraphicsExtractor) {
-    *///?} else {
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
-    //?}
         hold.frame()
-        //? if >= 26.4 {
-        /*super.extractRenderState(ctx)
-        *///?} else {
         super.extractRenderState(ctx, mouseX, mouseY, tickDelta)
-        //?}
         hold.veil(ctx, width, height)
         narrate()
     }

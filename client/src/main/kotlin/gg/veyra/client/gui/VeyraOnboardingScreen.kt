@@ -108,6 +108,7 @@ import gg.veyra.client.features.DefaultModOrder
 import gg.veyra.client.features.DefaultSettings
 import gg.veyra.client.features.OnboardingFeatures
 import gg.veyra.client.features.OnboardingFeatures.ModCard
+import gg.veyra.client.features.OnboardingFeatures.answered
 import gg.veyra.client.gui.preview.BlockHighlightRenderer
 import gg.veyra.client.gui.preview.UnityMotionBlur
 import gg.veyra.client.gui.preview.VanillaTextures
@@ -199,11 +200,7 @@ class VeyraOnboardingScreen :
 
     override fun renderBackground(ctx: GuiGraphics, mouseX: Int, mouseY: Int, tickDelta: Float) = Unit
     *///?} else {
-    //? if >= 26.4 {
-    /*override fun extractRenderState(ctx: GuiGraphicsExtractor) {
-    *///?} else {
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
-    //?}
         if (MenuPanorama.panoramaReady()) {
             Minecraft.getInstance().gameRenderer
                 //? if >= 26.2 {
@@ -216,19 +213,11 @@ class VeyraOnboardingScreen :
         }
         ctx.blurBeforeThisStratum()
         MenuBackgroundPass.renderInline(ctx)
-        //? if >= 26.4 {
-        /*super.extractRenderState(ctx)
-        *///?} else {
         super.extractRenderState(ctx, mouseX, mouseY, tickDelta)
-        //?}
         StartupAccessibility.frame()
     }
 
-    //? if >= 26.4 {
-    /*override fun extractBackground(ctx: GuiGraphicsExtractor) = Unit
-    *///?} else {
     override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) = Unit
-    //?}
     //?}
 
     @Composable
@@ -258,7 +247,7 @@ internal fun OnboardingFlow(
     }
     val modReads = remember { ModReads.read(showsModSettings) }
     val offeredCards = remember {
-        OnboardingFeatures.newModCards(VeyraConfig.onboardingModSettingsVersion, modReads.cards)
+        OnboardingFeatures.newModCards(modReads.cards)
     }
     val sprintStep = needsSettings && OnboardingFeatures.polySprintAvailable
     val watermarkStep = remember { !VeyraConfig.watermarkAsked }
@@ -307,13 +296,15 @@ internal fun OnboardingFlow(
     var waveyCapes by remember { mutableStateOf(false) }
     var skinLayers by remember { mutableStateOf(false) }
     var dynamicLights by remember { mutableIntStateOf(VeyraConfig.onboardingDynamicLightsMode) }
-    var gamma by remember {
-        mutableStateOf((modReads.gamma ?: VeyraConfig.onboardingGamma).clampGamma())
+    var fullbright by remember {
+        mutableStateOf(
+            modReads.fullbright ?: OnboardingFeatures.Fullbright(
+                VeyraConfig.onboardingGammaEnabled,
+                VeyraConfig.onboardingGamma,
+                VeyraConfig.onboardingGammaSmooth,
+            ),
+        )
     }
-    var gammaToggled by remember {
-        mutableStateOf((modReads.gammaToggled ?: VeyraConfig.onboardingGammaToggled).clampGamma())
-    }
-    var gammaSmooth by remember { mutableStateOf(modReads.gammaSmooth ?: VeyraConfig.onboardingGammaSmooth) }
     val blockHighlightPresets = remember {
         if (modReads.blockHighlight != null) BlockHighlightPresets.presetJsons() else emptyMap()
     }
@@ -373,7 +364,6 @@ internal fun OnboardingFlow(
             if (alphabeticalMods != DefaultModOrder.alphabetical()) DefaultModOrder.select(alphabeticalMods)
         }
         if (showsModSettings) {
-            val startedAtVersion = VeyraConfig.onboardingModSettingsVersion
             fun <T> chosen(card: ModCard, value: T, stored: T): T = if (card in offeredCards) value else stored
             VeyraConfig.onboardingBetterGrassMode =
                 chosen(ModCard.GRASS, grassMode, VeyraConfig.onboardingBetterGrassMode)
@@ -392,12 +382,12 @@ internal fun OnboardingFlow(
             if (grassMode != modReads.grass) touched += ModCard.GRASS
             if (waveyCapes != modReads.capes) touched += ModCard.CAPES
             if (skinLayers != modReads.layers) touched += ModCard.SKIN_LAYERS
+            VeyraConfig.onboardingGammaEnabled =
+                chosen(ModCard.GAMMA, fullbright.enabled, VeyraConfig.onboardingGammaEnabled)
             VeyraConfig.onboardingGamma =
-                chosen(ModCard.GAMMA, gamma, VeyraConfig.onboardingGamma)
-            VeyraConfig.onboardingGammaToggled =
-                chosen(ModCard.GAMMA, gammaToggled, VeyraConfig.onboardingGammaToggled)
+                chosen(ModCard.GAMMA, fullbright.brightness, VeyraConfig.onboardingGamma)
             VeyraConfig.onboardingGammaSmooth =
-                chosen(ModCard.GAMMA, gammaSmooth, VeyraConfig.onboardingGammaSmooth)
+                chosen(ModCard.GAMMA, fullbright.smooth, VeyraConfig.onboardingGammaSmooth)
             VeyraConfig.onboardingDynamicLightsMode =
                 chosen(ModCard.DYNAMIC_LIGHTS, dynamicLights, VeyraConfig.onboardingDynamicLightsMode)
             if (dynamicLights != modReads.dynamicLights) touched += ModCard.DYNAMIC_LIGHTS
@@ -405,7 +395,7 @@ internal fun OnboardingFlow(
             val available = OnboardingFeatures.availableCards
             fun settled(card: ModCard, current: Boolean) =
                 OnboardingFeatures.settledAfterRun(
-                    card, offeredCards, available, touched, current, startedAtVersion,
+                    card, offeredCards, available, touched, current, card.answered,
                 )
             VeyraConfig.onboardingBetterGrassSettled =
                 settled(ModCard.GRASS, VeyraConfig.onboardingBetterGrassSettled)
@@ -425,8 +415,7 @@ internal fun OnboardingFlow(
                 settled(ModCard.BLOCK_HIGHLIGHT, VeyraConfig.onboardingBlockHighlightSettled)
             VeyraConfig.onboardingDynamicLightsSettled =
                 settled(ModCard.DYNAMIC_LIGHTS, VeyraConfig.onboardingDynamicLightsSettled)
-            VeyraConfig.onboardingModSettingsVersion =
-                OnboardingFeatures.completedModSettingsVersion(startedAtVersion, available)
+            OnboardingFeatures.markAnswered(available)
         }
         if (needsBlurChoice && blurMode != OnboardingFeatures.MOTION_BLUR_UNSET) {
             VeyraConfig.onboardingMotionBlurMode = blurMode
@@ -578,19 +567,10 @@ internal fun OnboardingFlow(
                                     skinLayers = it
                                 }
                             ModCard.GAMMA ->
-                                FullbrightCard(
-                                    gamma, { touch(ModCard.GAMMA, gamma, it); gamma = it },
-                                    gammaToggled,
-                                    {
-                                        touch(ModCard.GAMMA, gammaToggled, it)
-                                        gammaToggled = it
-                                    },
-                                    gammaSmooth,
-                                    {
-                                        touch(ModCard.GAMMA, gammaSmooth, it)
-                                        gammaSmooth = it
-                                    },
-                                )
+                                FullbrightCard(fullbright) {
+                                    touch(ModCard.GAMMA, fullbright, it)
+                                    fullbright = it
+                                }
                             ModCard.DYNAMIC_LIGHTS ->
                                 DynamicLightsCard(dynamicLights) {
                                     touch(ModCard.DYNAMIC_LIGHTS, dynamicLights, it)
@@ -1353,28 +1333,21 @@ private fun DynamicLightsCard(mode: Int, onMode: (Int) -> Unit) {
 }
 
 @Composable
-private fun FullbrightCard(
-    gamma: Float,
-    onGamma: (Float) -> Unit,
-    toggled: Float,
-    onToggled: (Float) -> Unit,
-    smooth: Boolean,
-    onSmooth: (Boolean) -> Unit,
-) {
+private fun FullbrightCard(fullbright: OnboardingFeatures.Fullbright, onChange: (OnboardingFeatures.Fullbright) -> Unit) {
     ModCardFrame(
         modCardTitle(ModCard.GAMMA),
         "assets/veyra/ico/stars.svg",
         "Raise the brightness past vanilla's limit so caves and night stop hiding what is in front of you.",
-        { GammaPreview(gamma) },
+        { GammaPreview(if (fullbright.enabled) fullbright.brightness else 0f) },
     ) {
-        val span = OnboardingFeatures.GAMMA_MAX - OnboardingFeatures.GAMMA_MIN
-        CardSlider("Brightness", (gamma - OnboardingFeatures.GAMMA_MIN) / span, { "%.0f%%".fmt(OnboardingFeatures.GAMMA_MIN + it * span) }) {
-            onGamma(OnboardingFeatures.GAMMA_MIN + it * span)
+        val max = OnboardingFeatures.FULLBRIGHT_MAX
+        val step = OnboardingFeatures.FULLBRIGHT_STEP
+        CardToggle("Enabled", fullbright.enabled) { onChange(fullbright.copy(enabled = it)) }
+        fun snapped(progress: Float) = (progress * max / step).roundToInt() * step
+        CardSlider("Brightness", fullbright.brightness / max, { "%.0f%%".fmt(snapped(it)) }) {
+            onChange(fullbright.copy(brightness = snapped(it)))
         }
-        CardSlider("Toggles to", (toggled - OnboardingFeatures.GAMMA_MIN) / span, { "%.0f%%".fmt(OnboardingFeatures.GAMMA_MIN + it * span) }) {
-            onToggled(OnboardingFeatures.GAMMA_MIN + it * span)
-        }
-        CardToggle("Smooth", smooth, onEnabled = onSmooth)
+        CardToggle("Smooth fade", fullbright.smooth) { onChange(fullbright.copy(smooth = it)) }
         Row(Modifier.height(CARD_ROW_HEIGHT.dp), verticalAlignment = Alignment.CenterVertically) {
             CardLabel("Toggle key")
             Spacer(Modifier.width(CARD_ROW_GUTTER.dp))
@@ -1509,7 +1482,7 @@ private fun colourName(rgb: Int): String = when (rgb and 0xFFFFFF) {
 @Composable
 private fun ToggleKeyButton() {
     var capturing by remember { mutableStateOf(false) }
-    var label by remember { mutableStateOf(OnboardingFeatures.gammaToggleKeyLabel() ?: "Unbound") }
+    var label by remember { mutableStateOf(OnboardingFeatures.fullbrightKeyLabel() ?: "Unbound") }
     DisposableEffect(Unit) {
         onDispose { OnboardingKeyCapture.pending = null }
     }
@@ -1523,8 +1496,8 @@ private fun ToggleKeyButton() {
                 OnboardingKeyCapture.pending = { key ->
                     capturing = false
                     OnboardingKeyCapture.pending = null
-                    if (key != null && OnboardingFeatures.bindGammaToggleKey(key)) {
-                        label = OnboardingFeatures.gammaToggleKeyLabel() ?: "Unbound"
+                    if (key != null && OnboardingFeatures.bindFullbrightKey(key)) {
+                        label = OnboardingFeatures.fullbrightKeyLabel() ?: "Unbound"
                     }
                     A11y.say("Toggle key: $label", true)
                 }
@@ -1537,9 +1510,6 @@ private fun ToggleKeyButton() {
 }
 
 private fun String.fmt(vararg args: Any?): String = String.format(Locale.ROOT, this, *args)
-
-private fun Float.clampGamma(): Float =
-    coerceIn(OnboardingFeatures.GAMMA_MIN, OnboardingFeatures.GAMMA_MAX)
 
 private fun fireHeightLabel(height: Float): String =
     if (height >= -0.001f) "Vanilla" else "%.2f".fmt(height)
@@ -2246,12 +2216,11 @@ private val PREVIEW_FPS = listOf(400 to 0, 300 to 1, 200 to 2, 100 to 3)
 private val TOGGLE_ON_FPS = 200 to 3
 
 @Composable
-private fun GammaPreview(gamma: Float) {
+private fun GammaPreview(brightness: Float) {
     val (darkPath, brightPath) = gammaPreviewPaths
     val dark = remember { loadOnboardingImage(darkPath) }
     val bright = remember { loadOnboardingImage(brightPath) }
-    val span = OnboardingFeatures.GAMMA_MAX - OnboardingFeatures.GAMMA_MIN
-    val fade by animateFloatAsState((gamma - OnboardingFeatures.GAMMA_MIN) / span, tween(Motion.standard))
+    val fade by animateFloatAsState(brightness / OnboardingFeatures.FULLBRIGHT_MAX, tween(Motion.standard))
     PreviewFrame {
         dark?.let { drawCover(it, size.width, size.height) }
         bright?.let { drawCover(it, size.width, size.height, fade) }
@@ -2632,9 +2601,7 @@ private class ModReads(
     val horse: Float?,
     val capes: Boolean?,
     val layers: Boolean?,
-    val gamma: Float?,
-    val gammaToggled: Float?,
-    val gammaSmooth: Boolean?,
+    val fullbright: OnboardingFeatures.Fullbright?,
     val blockHighlight: String?,
     val dynamicLights: Int?,
 ) {
@@ -2647,7 +2614,7 @@ private class ModReads(
         if (horse != null) add(ModCard.MOUNT)
         if (capes != null) add(ModCard.CAPES)
         if (layers != null) add(ModCard.SKIN_LAYERS)
-        if (gamma != null) add(ModCard.GAMMA)
+        if (fullbright != null) add(ModCard.GAMMA)
         if (blockHighlight != null) add(ModCard.BLOCK_HIGHLIGHT)
         if (dynamicLights != null) add(ModCard.DYNAMIC_LIGHTS)
     }
@@ -2678,14 +2645,8 @@ private class ModReads(
                 layers = ifAvailable(OnboardingFeatures.skinLayersAvailable) {
                     OnboardingFeatures.currentSkinLayers()
                 },
-                gamma = ifAvailable(OnboardingFeatures.gammaUtilsAvailable) {
-                    OnboardingFeatures.currentGamma()
-                },
-                gammaToggled = ifAvailable(OnboardingFeatures.gammaUtilsAvailable) {
-                    OnboardingFeatures.currentGammaToggled()
-                },
-                gammaSmooth = ifAvailable(OnboardingFeatures.gammaUtilsAvailable) {
-                    OnboardingFeatures.currentGammaSmooth()
+                fullbright = ifAvailable(OnboardingFeatures.betterGammaAvailable) {
+                    OnboardingFeatures.currentFullbright()
                 },
                 // Always open on the vanilla preset; an existing CBH config is only replaced if the page is edited
                 blockHighlight = ifAvailable(BlockHighlightPresets.available) {

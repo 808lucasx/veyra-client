@@ -59,6 +59,17 @@ internal class CosmeticMesh(private val obj: ObjMesh, private val layout: MeshLa
         }
     }
 
+    /** The model in blocks in the space of the head or body it hangs from. Its file has Y measured down from the layer's top. */
+    fun partPositions(): FloatArray = FloatArray(obj.positions.size) {
+        val value = (obj.positions[it] * layout.scale + layout.offset[it % 3]) / PIXELS
+        if (it % 3 == 1) LAYER_TOP - value else value
+    }
+
+    fun partNormals(): FloatArray = FloatArray(obj.normals.size) { if (it % 3 == 1) -obj.normals[it] else obj.normals[it] }
+
+    /** The UVs on a texture that stacks [frames] frames. */
+    fun partUvs(frames: Int): FloatArray = FloatArray(obj.uvs.size) { if (it % 2 == 1) obj.uvs[it] / frames else obj.uvs[it] }
+
     /** [from] with the markers in [slot] swapped for the model, and everything else as it was. */
     fun skin(from: CosmeticSkin, slot: Int = 0): CosmeticSkin {
         val run = (0 until from.runs.size / RUN_INTS).firstOrNull { from.runs[it * RUN_INTS + RUN_SLOT] == slot } ?: return from
@@ -89,6 +100,15 @@ internal class CosmeticMesh(private val obj: ObjMesh, private val layout: MeshLa
             runs,
             from.boneCount,
         )
+    }
+
+    /** The bones of [skin], which [skin] returned, by the names the layout gives them. */
+    fun boneNames(skin: CosmeticSkin, slot: Int = 0): Array<String?> {
+        val names = arrayOfNulls<String>(skin.boneCount)
+        val run = (0 until skin.runs.size / RUN_INTS).firstOrNull { skin.runs[it * RUN_INTS + RUN_SLOT] == slot } ?: return names
+        val start = skin.runs[run * RUN_INTS + RUN_START]
+        for (quad in quadMarkers.indices) names[skin.bones[(start + quad) * CORNERS]] = markers[quadMarkers[quad]].bone
+        return names
     }
 
     private fun splice(whole: FloatArray, middle: FloatArray, start: Int, end: Int): FloatArray {

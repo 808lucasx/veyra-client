@@ -17,11 +17,12 @@ license = "GPL-3.0-only"
 readme = "README.md"
 repository = "https://github.com/808lucasx/veyra-client"
 rust-version = "1.97"
-version = "0.2.3"
+version = "0.3.0"
 
 [workspace.dependencies]
 # core
 veyra_auth = {path = "./packages/veyra_auth"}
+veyra_cli = {path = "./packages/veyra_cli"}
 veyra_cluster = {path = "./packages/veyra_cluster"}
 veyra_common = {path = "./packages/veyra_common"}
 veyra_content = {path = "./packages/veyra_content"}
@@ -34,6 +35,7 @@ veyra_macro = {path = "./packages/veyra_macro"}
 veyra_mc = {path = "./packages/veyra_mc"}
 veyra_net = {path = "./packages/veyra_net"}
 veyra_polyplus = {path = "./packages/veyra_polyplus"}
+veyra_protocol = {path = "./packages/veyra_protocol"}
 polyio = {path = "./packages/polyio"}
 
 # core (extra)
@@ -111,6 +113,7 @@ arc-swap = {version = "=1.9.2"}
 base64 = {version = "=0.23.1"}
 bytes = {version = "=1.12.1"}
 chrono = {version = "=0.4.45", features = ["serde", "unstable-locales"]}
+console = {version = "=0.16.6"}
 directories = {version = "=6.0.0"}
 dunce = {version = "=1.0.5"}
 emojis = {version = "=0.6.4"}
@@ -142,6 +145,7 @@ windows-sys = {version = "=0.61.2", features = ["Win32_Foundation", "Win32_Stora
 
 # util (codegen/macro)
 anyhow = {version = "=1.0.104"}
+clap = {version = "=4.6.7", features = ["derive", "env", "wrap_help"]}
 proc-macro2 = {version = "=1.0.107"}
 quote = {version = "=1.0.47"}
 strum = {version = "=0.28.0", features = ["derive"]}
@@ -193,6 +197,16 @@ opt-level = 3
 panic = "abort"
 split-debuginfo = "packed"
 strip = true
+
+# Optimized local test builds without the slow shipping settings: cargo build --profile release-fast -p veyra_app
+[profile.release-fast]
+inherits = "release"
+
+codegen-units = 16
+debug = false
+incremental = true
+lto = "thin"
+split-debuginfo = "off"
 
 [profile.release-profiling]
 inherits = "release"

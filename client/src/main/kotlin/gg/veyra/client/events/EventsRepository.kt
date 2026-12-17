@@ -18,6 +18,8 @@ import gg.veyra.client.VeyraClient
 import gg.veyra.client.cosmetics.CosmeticCatalog
 import gg.veyra.client.lobby.LobbySeason
 import gg.veyra.client.network.http.EventsApi
+import gg.veyra.client.network.http.PolyAuthorization
+import gg.veyra.client.network.http.isSignInBlocked
 import gg.veyra.libs.ktor.client.plugins.ResponseException
 import gg.veyra.client.network.http.responses.EventGrant
 import gg.veyra.client.network.http.responses.EventSlot
@@ -94,12 +96,19 @@ internal object EventsRepository {
             return
         }
         if (!force && loaded && System.currentTimeMillis() - fetchedAt < if (failed) RETRY_MS else REFRESH_MS) return
+        if (!force && PolyAuthorization.isSignInBlocked()) {
+            if (!loaded) failed = true
+            return
+        }
         loading = true
         inFlight = true
         val launched = generation
         job = VeyraClient.SCOPE.launch(Dispatchers.IO) {
             val result = EventsApi.active()
-            result.exceptionOrNull()?.let { LOGGER.warn("Failed to load events", it) }
+            result.exceptionOrNull()?.let {
+                if (it.isSignInBlocked()) LOGGER.debug("Failed to load events: {}", it.toString())
+                else LOGGER.warn("Failed to load events", it)
+            }
             ClientPlatform.runOnMain {
                 if (launched != generation) return@runOnMain
                 inFlight = false

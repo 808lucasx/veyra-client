@@ -2,6 +2,8 @@
 
 package gg.veyra.client.gui.marketplace
 
+import gg.veyra.client.gui.wardrobe.rememberWornFraming
+import gg.veyra.client.gui.wardrobe.rememberShowsBack
 import org.polyfrost.design.ui.ExperimentalDesignUiApi
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -38,10 +40,10 @@ import gg.veyra.client.gui.preview.PlayerPreview
 import gg.veyra.client.gui.preview.PlayerPreviewSource
 import gg.veyra.client.gui.preview.PreviewRotation
 import gg.veyra.client.gui.preview.PreviewTryOn
-import gg.veyra.client.gui.wardrobe.BACK_VIEW_TYPES
 import gg.veyra.client.gui.wardrobe.BACK_YAW_DEG
 import gg.veyra.client.gui.wardrobe.EnsureEmoteLoaded
 import gg.veyra.client.gui.wardrobe.FRONT_YAW_DEG
+import gg.veyra.client.gui.wardrobe.PreviewFraming
 import gg.veyra.client.gui.wardrobe.OwnershipBadge
 import gg.veyra.client.gui.wardrobe.ResetRotationButton
 import gg.veyra.client.gui.wardrobe.TryInfo
@@ -63,6 +65,7 @@ private const val MAX_MODEL_SCALE = 0.44f
 private const val WIDTH_ROOM = 0.96f
 private const val BODY_KEEP = 0.62f
 private const val EDGE_FADE = 0.07f
+private const val WIDE = 100f
 
 private class Look(val source: PlayerPreviewSource, val reach: SideReach, val ids: Collection<Int>)
 
@@ -94,7 +97,9 @@ private fun rememberLook(wanted: Map<BodySlot, Int>, yawDeg: Float): Look {
 
 @Composable
 internal fun TryOnPreview(state: MarketplaceState, tryInfo: TryInfo, tryOn: PreviewTryOn, modifier: Modifier) {
-    val targetYaw = if (state.facing in BACK_VIEW_TYPES) BACK_YAW_DEG else FRONT_YAW_DEG
+    val facing = state.facing
+    val facingId = state.fitting.values.firstOrNull { it.info.type == facing }?.variantId
+    val targetYaw = if (rememberShowsBack(facing, facingId)) BACK_YAW_DEG else FRONT_YAW_DEG
     val rotation = remember { PreviewRotation(targetYaw) }
     val wanted = state.look + state.fitting.mapValues { it.value.variantId }
     val look = rememberLook(wanted, targetYaw)
@@ -115,7 +120,11 @@ internal fun TryOnPreview(state: MarketplaceState, tryInfo: TryInfo, tryOn: Prev
         modifier.themedSurface(SurfaceKind.Card, PolyTheme.shape(16.dp), glass = false),
     ) {
         val reach = if (rotation.userRotated) look.reach.centered() else look.reach
-        val modelScale = (maxWidth.value * WIDTH_ROOM / (maxHeight.value * reach.span)).coerceIn(MIN_MODEL_SCALE, MAX_MODEL_SCALE)
+        val widest = (maxWidth.value * WIDTH_ROOM / (maxHeight.value * reach.span)).coerceIn(MIN_MODEL_SCALE, MAX_MODEL_SCALE)
+        val usual = PreviewFraming(targetYaw, widest, if (BodySlot.Hat in wanted) HAT_ANCHOR else BODY_ANCHOR)
+        // the width is seen to above
+        val framing = rememberWornFraming(source, usual, WIDE)
+        val modelScale = framing.modelScale
         val blockSize = maxHeight.value * modelScale
         val limit = (maxWidth.value / 2f - blockSize * BODY_KEEP).coerceAtLeast(0f)
         val shift = ((reach.left - reach.right) / 2f * blockSize).coerceIn(-limit, limit)
@@ -137,7 +146,7 @@ internal fun TryOnPreview(state: MarketplaceState, tryInfo: TryInfo, tryOn: Prev
                 source = source,
                 autoSpin = false,
                 modelScale = modelScale,
-                verticalAnchor = if (BodySlot.Hat in wanted) HAT_ANCHOR else BODY_ANCHOR,
+                verticalAnchor = framing.verticalAnchor,
                 initialYaw = FRONT_YAW_DEG,
                 live = true,
                 rotation = rotation,

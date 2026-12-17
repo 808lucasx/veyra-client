@@ -114,6 +114,35 @@ internal object PetCollision {
         out.blocked = abs(mx - dx) > EPSILON || abs(mz - dz) > EPSILON
     }
 
+    /** Shortens the [motion] of a cube of half size [radius] to where it can go. Returns false if the area isn't loaded. */
+    fun slide(level: ClientLevel, x: Double, y: Double, z: Double, radius: Double, motion: DoubleArray): Boolean {
+        val blockX = floor(x + motion[0]).toInt()
+        val blockY = floor(y + motion[1]).toInt()
+        val blockZ = floor(z + motion[2]).toInt()
+        //? if > 1.8.9 {
+        if (!level.hasChunkAt(cursor.set(blockX, blockY, blockZ))) return false
+        //?} else {
+        /*if (!level.isChunkLoaded(BlockPos(blockX, blockY, blockZ))) return false
+        *///?}
+        val minX = x - radius
+        val minY = y - radius
+        val minZ = z - radius
+        val maxX = x + radius
+        val maxY = y + radius
+        val maxZ = z + radius
+        val gathered = gather(
+            level,
+            minX + min(motion[0], 0.0), minY + min(motion[1], 0.0), minZ + min(motion[2], 0.0),
+            maxX + max(motion[0], 0.0), maxY + max(motion[1], 0.0), maxZ + max(motion[2], 0.0),
+        )
+        if (!gathered) return false
+        if (count == 0) return true
+        motion[1] = clipY(minX, minY, minZ, maxX, maxY, maxZ, motion[1])
+        motion[0] = clipX(minX, minY + motion[1], minZ, maxX, maxY + motion[1], maxZ, motion[0])
+        motion[2] = clipZ(minX + motion[0], minY + motion[1], minZ, maxX + motion[0], maxY + motion[1], maxZ, motion[2])
+        return true
+    }
+
     fun overlaps(level: ClientLevel, x: Double, y: Double, z: Double, halfWidth: Double, height: Double): Boolean {
         val minX = x - halfWidth
         val minZ = z - halfWidth

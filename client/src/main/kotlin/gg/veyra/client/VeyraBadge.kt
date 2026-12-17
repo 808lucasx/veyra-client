@@ -15,12 +15,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.FontDescription
 //?}
 
-//? if >= 1.21.8 {
 //? if >= 26.4 {
 /*import net.minecraft.client.gui.GuiPipeline
-*///?} else {
+*///?} elif >= 1.21.8 {
 import net.minecraft.client.renderer.RenderPipelines
-//?}
 //?}
 
 //? if < 26.1 && > 1.8.9 {
@@ -185,11 +183,8 @@ object VeyraBadge {
         val by = y + BADGE_Y_OFFSET
         //? if >= 1.21.8 {
         graphics.blit(
-            //? if >= 26.4 {
-            /*GuiPipeline.TEXTURED,
-            *///?} else {
+            //~ if >= 26.4 'RenderPipelines.GUI_TEXTURED' -> 'GuiPipeline.TEXTURED'
             RenderPipelines.GUI_TEXTURED,
-            //?}
             BADGE_TEXTURE,
             bx, by,
             0f, 0f,

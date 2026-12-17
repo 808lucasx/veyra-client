@@ -15,6 +15,8 @@ public final class Molang {
         public final Map<String, Double> vars = new HashMap<String, Double>();
         public Queries queries;
         public double clipTime;
+        /** Sixtieths of a second since the last sample. Per-frame smoothing is tuned for 60 FPS. */
+        public double frames = 1;
         double get(String name) {
             if (name.equals("query.anim_time")) return clipTime;
             if (name.startsWith("query.")) return queries == null ? 0 : queries.query(name.substring(6));
@@ -31,7 +33,7 @@ public final class Molang {
 
     private Molang() {}
 
-    public static Expr constant(final double v) { return s -> v; }
+    public static Expr constant(final double v) { return new Constant(v); }
 
     public static synchronized Expr compile(String src) {
         Expr e = CACHE.get(src);
@@ -44,6 +46,29 @@ public final class Molang {
             CACHE.put(src, e);
         }
         return e;
+    }
+
+    private static final class Constant implements Expr {
+        final double value;
+        Constant(double value) { this.value = value; }
+        @Override public double eval(Scope s) { return value; }
+    }
+
+    private static final class Coalesce implements Expr {
+        final Var first; final Expr other;
+        Coalesce(Var first, Expr other) { this.first = first; this.other = other; }
+        @Override public double eval(Scope s) { return s.vars.containsKey(first.key) ? first.eval(s) : other.eval(s); }
+    }
+
+    /** A variable multiplied by a constant. */
+    private static final class Product implements Expr {
+        final Var variable; final double by;
+        Product(Var variable, double by) { this.variable = variable; this.by = by; }
+        @Override public double eval(Scope s) { return variable.eval(s) * by; }
+    }
+
+    private static boolean reads(Expr e, String key) {
+        return e instanceof Var && ((Var)e).key.equals(key) || e instanceof Coalesce && ((Coalesce)e).first.key.equals(key);
     }
 
     private static final class Var implements Expr {
@@ -83,6 +108,8 @@ public final class Molang {
     private static final class Parser {
         private final String s;
         private int i;
+        /** The variable whose new value is being parsed. */
+        private String assigned;
 
         Parser(String s) { this.s = s.toLowerCase(Locale.ROOT); }
 
@@ -146,7 +173,7 @@ public final class Molang {
                 i += 2;
                 final Expr a = l, b = or();
                 l = a instanceof Var
-                    ? sc -> sc.vars.containsKey(((Var)a).key) ? a.eval(sc) : b.eval(sc)
+                    ? new Coalesce((Var)a, b)
                     : sc -> { double v = a.eval(sc); return v != 0 ? v : b.eval(sc); };
             }
         }
@@ -208,7 +235,7 @@ public final class Molang {
             Expr l = unary();
             while (true) {
                 skip();
-                if (peek('*')) { i++; final Expr a = l, b = unary(); l = sc -> a.eval(sc) * b.eval(sc); }
+                if (peek('*')) { i++; final Expr a = l, b = unary(); l = a instanceof Var && b instanceof Constant ? new Product((Var)a, ((Constant)b).value) : sc -> a.eval(sc) * b.eval(sc); }
                 else if (peek('/')) { i++; final Expr a = l, b = unary(); l = sc -> { double d = b.eval(sc); return d == 0 ? 0 : a.eval(sc) / d; }; }
                 else if (peek('%')) { i++; final Expr a = l, b = unary(); l = sc -> { double d = b.eval(sc); return d == 0 ? 0 : a.eval(sc) % d; }; }
                 else return l;
@@ -268,13 +295,27 @@ public final class Molang {
                     skip();
                 }
                 i++;
+                if (assigned != null && args.size() == 3 && name.equals("math.lerp") && reads(args.get(0), assigned)) {
+                    final Expr from = args.get(0), to = args.get(1), rate = args.get(2);
+                    return sc -> {
+                        double x = from.eval(sc), r = rate.eval(sc);
+                        return x + (to.eval(sc) - x) * (r > 0 && r < 1 ? 1 - Math.pow(1 - r, sc.frames) : r);
+                    };
+                }
                 return call(normalise(name), args.toArray(new Expr[0]));
             }
             final String key = normalise(name);
             if (key.equals("math.pi")) return constant(Math.PI);
             if (peek('=') && at(i + 1) != '=') {
                 i++;
+                String outer = assigned;
+                assigned = key;
                 final Expr v = ternary();
+                assigned = outer;
+                if (v instanceof Product && reads(((Product)v).variable, key) && ((Product)v).by > 0 && ((Product)v).by < 1) {
+                    final double decay = ((Product)v).by;
+                    return sc -> { double d = sc.get(key) * Math.pow(decay, sc.frames); sc.vars.put(key, d); return d; };
+                }
                 return sc -> { double d = v.eval(sc); sc.vars.put(key, d); return d; };
             }
             return new Var(key);
@@ -296,7 +337,9 @@ public final class Molang {
     static String normalise(String name) {
         if (name.startsWith("q.")) return "query." + name.substring(2);
         if (name.startsWith("v.")) return "variable." + name.substring(2);
+        if (name.startsWith("var.")) return "variable." + name.substring(4);
         if (name.startsWith("t.")) return "temp." + name.substring(2);
+        if (name.startsWith("o.")) return "option." + name.substring(2);
         if (name.startsWith("c.")) return "context." + name.substring(2);
         return name;
     }

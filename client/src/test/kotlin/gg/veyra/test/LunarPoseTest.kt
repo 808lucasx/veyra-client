@@ -2,14 +2,40 @@ package gg.veyra.test
 
 import com.google.gson.JsonParser
 import gg.veyra.client.lunar.LunarPose
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.polyfrost.plusrenderer.Renderer
+import kotlin.math.PI
 
 class LunarPoseTest {
+    private val parts = 8
+
+    /** A program with its wearer's input row: the parts at rest, then the queries, then the pose. */
+    private inner class Rig(program: String, vararg val queries: String, geometry: String = ROOT, mesh: FloatArray? = null) {
+        val pose = LunarPose(JsonParser.parseString(program).asJsonObject)
+        val shape = if (mesh != null) pose.shape(mesh, FloatArray(mesh.size), FloatArray(mesh.size / 3 * 2), arrayOf(*queries)) else pose.shape(geometry, 1, 16, 16, arrayOf(*queries))
+        val queriesAt = parts * 12
+        val poseAt = queriesAt + queries.size
+        val row = FloatArray(poseAt + pose.poseFloats()).also { row ->
+            for (part in 0 until parts) row.fill(1f, part * 12 + 9, part * 12 + 12)
+        }
+
+        fun sample(id: Long, time: Double, preview: Boolean = false, continuous: Boolean = false): Rig = apply {
+            pose.sample(id, time, preview, row, queriesAt, poseAt, continuous)
+        }
+
+        /** Degrees as a definition writes them. */
+        fun turn(axis: Int) = row[poseAt + 1 + axis] * (180 / PI).toFloat() * if (axis == 2) 1 else -1
+        fun rise() = row[poseAt + 5]
+
+        fun matrices(armor: Int = 0, scale: Float = 1f): FloatArray =
+            FloatArray(shape.boneCount() * 12).also { pose.matrices(row, 0, parts, poseAt, armor, scale, it, 0) }
+    }
+
     @Test
     fun `aura keeps root heading and crouch while filtering attack twist and arm pivots`() {
         val parts = FloatArray(60) { it.toFloat() }
@@ -32,18 +58,17 @@ class LunarPoseTest {
 
     @Test
     fun `aura loops retain phase across preview slot churn and long gaps`() {
-        val pose = LunarPose(JsonParser.parseString("""
-            {"controllers":[[{"anim":"gui","plays_when":"q.is_in_gui"},{"anim":"main"}]],
-             "animations":{
-               "gui":{"loop":true,"animation_length":2,"bones":{"root":{"position":["q.anim_time",1,0]}}},
-               "main":{"loop":true,"animation_length":2,"bones":{"root":{"position":["q.anim_time",0,0]}}}
-             }}
-        """).asJsonObject)
-        val input = FloatArray(3)
+        val rig = Rig(
+            """{"controllers":[[{"anim":"gui","plays_when":"q.is_in_gui"},{"anim":"main"}]],
+                "animations":{
+                  "gui":{"loop":true,"animation_length":2,"bones":{"root":{"position":[0,1,0],"rotation":[0,0,"q.anim_time"]}}},
+                  "main":{"loop":true,"animation_length":2,"bones":{"root":{"rotation":[0,0,"q.anim_time"]}}}}}""",
+        )
         fun check(id: Long, time: Double, preview: Boolean) {
-            pose.write(id, time, preview, emptyArray(), intArrayOf(), intArrayOf(0, 1, 2), input, 0, true)
-            assertEquals((time % 2).toFloat(), input[0], 0.0001f)
-            assertEquals(if (preview) 1f else 0f, input[1])
+            rig.sample(id, time, preview, continuous = true)
+            assertEquals((time % 2).toFloat(), rig.turn(2), 0.001f)
+            // a preview shows the cosmetic as it is in the world
+            assertEquals(0f, rig.rise())
         }
         check(1, 0.125, false)
         check(1, 0.125, true)
@@ -53,97 +78,90 @@ class LunarPoseTest {
     }
 
     @Test
-    fun `shoulder pet follows torso lean and ignores arm rotation and pivot movement`() {
-        val geometry = """{"format_version":"1.12.0","minecraft:geometry":[{
-            "description":{"identifier":"geometry.pet","texture_width":16,"texture_height":16},
-            "bones":[{"name":"bipedBody","parent":"body","pivot":[0,24,0]},
-                {"name":"bipedRightArm","parent":"rightArm","pivot":[5,22,0]},
-                {"name":"pet","parent":"bipedBody","pivot":[5,24,0],
-                 "cubes":[{"origin":[4,24,0],"size":[2,2,2],"uv":[0,0]}]}]}]}"""
-        Renderer().use { renderer ->
-            LunarPose.loadShoulder(renderer, 0, geometry, 16, 16)
-            fun pose(swing: Float, lean: Float): FloatArray {
-                renderer.clearGameParts()
-                renderer.setGamePart("body", 0f, 0f, 0f, 0f, 0f, 0f, lean, 0f, 0f, 1f, 1f, 1f)
-                for (side in listOf(-1f, 1f)) {
-                    val arm = if (side < 0) "rightArm" else "leftArm"
-                    renderer.setGamePart(arm, side * 5, 2f, 0f, side * (5 + swing), 2 + swing, swing,
-                        side * swing, swing, swing, 1f, 1f, 1f)
-                }
-                renderer.pose(0.1f)
-                renderer.buildMesh(Renderer.JAVA_MODEL_SPACE)
-                return renderer.meshPositions().copyOf()
-            }
-            val idle = pose(0f, 0f)
-            assertTrue(idle.isNotEmpty())
-            assertTrue(idle.contentEquals(pose(1f, 0f)))
-            val leaning = pose(0f, 0.4f)
-            assertTrue(!idle.contentEquals(leaning))
-            assertTrue(leaning.contentEquals(pose(1f, 0.4f)))
+    fun `controllers keep independent clocks for each wearer`() {
+        val rig = Rig(
+            """{"controllers":[[{"anim":"move","plays_when":"q.is_moving"},{"anim":"idle"}]],
+                "animations":{
+                  "idle":{"loop":true,"bones":{"root":{"rotation":[0,0,-1]}}},
+                  "move":{"loop":true,"animation_length":2,"bones":{"root":{"rotation":[0,0,"q.anim_time"]}}}}}""",
+            "ground_speed", "is_moving", "local_x_velocity_smoothed", "local_z_velocity_smoothed",
+        )
+        fun turn(id: Long, time: Double, moving: Boolean): Float {
+            for (query in 0 until 4) rig.row[rig.queriesAt + query] = if (moving) 4f else 0f
+            return rig.sample(id, time).turn(2)
         }
+        assertEquals(-1f, turn(1, 10.0, false), 0.001f)
+        assertEquals(0f, turn(1, 11.0, true), 0.001f)
+        assertEquals(0f, turn(2, 11.25, true), 0.001f)
+        assertEquals(0.5f, turn(1, 13.5, true), 0.001f)
+        assertEquals(-1f, turn(1, 14.0, false), 0.001f)
     }
 
     @Test
-    fun `controllers keep independent clocks for each wearer and layer`() {
-        val pose = LunarPose(JsonParser.parseString("""
-            {
-              "controllers":[
-                [{"anim":"move","plays_when":"q.is_moving"},{"anim":"idle"}],
-                [{"anim":"eyes","plays_when":"q.is_in_gui"}]
-              ],
-              "animations":{
-                "idle":{"loop":true,"bones":{"root":{"rotation":[-1,0,0]}}},
-                "move":{"loop":true,"animation_length":2,"bones":{"root":{"rotation":["q.anim_time",0,0]}}},
-                "eyes":{"loop":true,"bones":{"root":{"position":[0,"q.anim_time",0]}}}
-              }
-            }
-        """).asJsonObject)
-        val input = FloatArray(7)
-        fun sample(id: Long, time: Double, speed: Float) {
-            input[0] = speed
-            pose.write(id, time, true, arrayOf("ground_speed"), intArrayOf(0), IntArray(6) { it + 1 }, input, 0)
-        }
-        sample(1, 10.0, 0f)
-        assertEquals(-1f, input[1])
-        sample(1, 11.0, 4f)
-        assertEquals(0f, input[1])
-        assertEquals(1f, input[5])
-        sample(2, 11.25, 4f)
-        assertEquals(0f, input[1])
-        sample(1, 13.5, 4f)
-        assertEquals(0.5f, input[1])
-        assertEquals(3.5f, input[5])
-        sample(1, 14.0, 0f)
-        assertEquals(-1f, input[1])
+    fun `a transition blends from the last pose over its ticks`() {
+        val rig = Rig(
+            """{"controllers":[[{"anim":"up","plays_when":"q.is_sneaking","ticks":10},{"anim":"down","ticks":10}]],
+                "animations":{"up":{"loop":true,"bones":{"root":{"position":[0,8,0]}}},"down":{"loop":true,"bones":{"root":{"position":[0,0,0]}}}}}""",
+            "is_sneaking",
+        )
+        rig.sample(1, 0.0)
+        rig.sample(1, 1.0)
+        assertEquals(0f, rig.rise(), 0.001f)
+        rig.row[rig.queriesAt] = 1f
+        rig.sample(1, 1.01)
+        rig.sample(1, 1.25)
+        assertTrue(rig.rise() > 0.5f && rig.rise() < 7.5f, "half way it is ${rig.rise()}")
+        rig.sample(1, 2.0)
+        assertEquals(8f, rig.rise(), 0.001f)
     }
 
     @Test
-    fun `the real bat flaps and reacts to a jump with its original script`() {
-        val bat = LunarPose.find("7d5b7d60a96ce7af13b94efe4afb9dcbecbf7dd61f0bbc2343542f7183061b40")
-        assertNotNull(bat)
+    fun `a model in part space follows its part without being mirrored`() {
+        val rig = Rig("""{"attached":"HEAD","mesh":true,"controllers":[]}""", mesh = floatArrayOf(1f, 0f, 0f, 1f, 1f, 0f, 0f, 1f, 0f, 0f, 0f, 0f))
+        rig.sample(1, 0.0)
+        val out = rig.matrices()
+        assertEquals(1f, out[0], 1e-5f)
+        assertEquals(1f, out[5], 1e-5f)
+        assertEquals(1f, out[10], 1e-5f)
+    }
+
+    @Test
+    fun `classic wings flap once every two seconds and mirror each other`() {
+        val wings = LunarPose.find(BLACK_WINGS)
+        assertNotNull(wings)
+        val queries = arrayOf("life_time")
+        val shape = wings.shape("{}", 1, 256, 256, queries)
+        val poseAt = parts * 12 + 1
+        val row = FloatArray(poseAt + wings.poseFloats())
+        for (part in 0 until parts) row.fill(1f, part * 12 + 9, part * 12 + 12)
+        fun at(time: Float): FloatArray {
+            row[parts * 12] = time
+            wings.sample(1, time.toDouble(), false, row, parts * 12, poseAt, false)
+            val bones = FloatArray(shape.boneCount() * 12)
+            wings.matrices(row, 0, parts, poseAt, 0, 1f, bones, 0)
+            return FloatArray(shape.positions.size) {
+                val vertex = it - it % 3
+                val m = shape.vertexBones[it / 3] * 12 + it % 3 * 4
+                bones[m] * shape.positions[vertex] + bones[m + 1] * shape.positions[vertex + 1] + bones[m + 2] * shape.positions[vertex + 2] + bones[m + 3]
+            }
+        }
+        val start = at(0f)
+        assertFalse(start.contentEquals(at(0.5f)))
+        assertArrayEquals(start, at(2f), 0.001f)
+        val x = start.filterIndexed { i, _ -> i % 3 == 0 }
+        assertEquals(x.max(), -x.min(), 1e-4f)
+        assertTrue(start.filterIndexed { i, _ -> i % 3 == 2 }.max() > 0.5f, "the membranes reach behind the player")
+    }
+
+    @Test
+    fun `every program is known by its bundle`() {
+        assertNotNull(LunarPose.find("7d5b7d60a96ce7af13b94efe4afb9dcbecbf7dd61f0bbc2343542f7183061b40"))
         assertNull(LunarPose.find("unknown"))
-        Renderer().use { renderer ->
-            val names = arrayOf("ground_speed", "vertical_speed", "local_z_velocity_smoothed")
-            val sources = IntArray(names.size) { renderer.queryId(names[it]) }
-            val ids = bat.bind(renderer)
-            val row = FloatArray(ids.max() + 1)
-            fun sample(player: Long, t: Double, up: Float): FloatArray {
-                row[sources[1]] = up
-                bat.write(player, t, false, names, sources, ids, row, 0)
-                return FloatArray(ids.size) { row[ids[it]] }
-            }
-            val start = sample(1, 0.0, 0f)
-            sample(2, 0.0, 0f)
-            val flap = sample(1, 0.11, 0f)
-            sample(2, 0.11, 0f)
-            val standing = sample(1, 0.16, 0f)
-            val jump = sample(2, 0.16, 6f)
-            assertTrue(start.indices.any { kotlin.math.abs(start[it] - flap[it]) > 5f })
-            assertTrue(jump.all { it.isFinite() })
-            // The Bat subtracts lunar.sigmoid(smoothed Y velocity, 6, 1.2) from its root height.
-            val smoothed = 6.0 * 0.25
-            val offset = 12.0 / (1.0 + Math.pow(1.2, -smoothed)) - 6.0
-            assertEquals(offset.toFloat(), standing[4] - jump[4], 0.0001f)
-        }
+    }
+
+    private companion object {
+        const val BLACK_WINGS = "c97ddeb83a1408af28950e416a46570a1c2920480e8a848e31f807f7304d7478"
+        const val ROOT = """{"minecraft:geometry":[{"description":{"identifier":"geometry.test","texture_width":16,"texture_height":16},
+            "bones":[{"name":"root","pivot":[0,0,0],"cubes":[{"origin":[0,0,0],"size":[2,2,2],"uv":[0,0]}]}]}]}"""
     }
 }

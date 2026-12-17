@@ -54,10 +54,7 @@ val ploceus = if (isOrnithe) {
     null
 }
 
-run {
-    val (version, loader) = stonecutter.current.project.split("-", limit = 2)
-    stonecutter.properties.tags(version, loader)
-}
+stonecutter.properties.tags(mcVersion, loader)
 
 fun optionalProperty(vararg names: String): String? =
     names.firstNotNullOfOrNull { name -> findProperty(name)?.toString()?.takeIf { it.isNotBlank() } }
@@ -199,35 +196,16 @@ if (isOrnithe) {
     }
 }
 
-// 26.4 rebuilt pipeline compilation, so nameplate effects use NameplateMaterialBackendStub there and the
-// lobby skips its Sodium terrain shader (Sodium 0.9 replaced the OIT pipeline sets it hooks)
-if (stonecutter.current.parsed >= "26.4") {
-    sourceSets.main {
-        val excluded = listOf(
-            "**/nameplate/material/NameplateMaterialBackend.kt",
-            "**/mixin/client/nameplate/MixinNameplateMaterialDraw.java",
-            "**/mixin/client/nameplate/MixinNameplatePack*.java",
-            "**/mixin/client/nameplate/NameplatePipelineCache*.java",
-            "**/mixin/compat/sodium/MixinShaderChunkRendererPipelineLobby.java",
-        )
-        java.exclude(excluded)
-        kotlin.exclude(excluded)
-    }
+// compat for mods that have no build for this version
+val missingCompat = buildList {
+    if (optionalProperty("deps.iris") == null) add("**/compat/iris/**")
+    if (optionalProperty("deps.sodium") == null) add("**/mixin/compat/sodium/**")
+    if (optionalProperty("deps.wwaypoints") == null) add("**/mixin/compat/wwaypoints/**")
 }
-
-if (optionalProperty("deps.wwaypoints") == null) {
+if (missingCompat.isNotEmpty()) {
     sourceSets.main {
-        val excluded = listOf("**/mixin/compat/wwaypoints/**")
-        java.exclude(excluded)
-        kotlin.exclude(excluded)
-    }
-}
-
-if (optionalProperty("deps.iris") == null) {
-    sourceSets.main {
-        val excluded = listOf("**/compat/iris/**")
-        java.exclude(excluded)
-        kotlin.exclude(excluded)
+        java.exclude(missingCompat)
+        kotlin.exclude(missingCompat)
     }
 }
 
@@ -437,9 +415,8 @@ dependencies {
     }
 
     optionalProperty("deps.polynametag")?.let {
-        // PolyNametag's API is the same on every version; reuse an older build where none is published yet
-        val nametagMc = optionalProperty("deps.polynametag_mc") ?: mcVersion
-        modCompileOnly("org.polyfrost:polynametag-$nametagMc:$it") { isTransitive = false }
+        val polynametagMcVersion = optionalProperty("deps.polynametag_mc") ?: mcVersion
+        modCompileOnly("org.polyfrost:polynametag-$polynametagMcVersion:$it") { isTransitive = false }
     }
 
     compileOnly("maven.modrinth:debugify:26.2.0.0") { isTransitive = false }
@@ -482,19 +459,24 @@ dependencies {
     errorprone("com.google.errorprone:error_prone_core:${property("deps.errorprone")}")
 }
 
+// -Pveyra.fast=true skips Error Prone and Checkstyle for quick local test builds
+val fastBuild = optionalProperty("veyra.fast").toBoolean()
+
 tasks.withType<JavaCompile>().configureEach {
     options.errorprone {
+        // `isEnabled` would resolve to the task itself and skip compiling Java altogether
+        this.enabled.set(!fastBuild)
         disableAllChecks = true
         error("UnnecessarilyFullyQualified")
     }
     val sourceSetName = sourceSets.find { it.compileJavaTaskName == name }!!.name
-    finalizedBy("checkstyle${sourceSetName.capitalize()}")
+    if (!fastBuild) finalizedBy("checkstyle${sourceSetName.capitalize()}")
 }
 
 abstract class KotlinCompileLimit : BuildService<BuildServiceParameters.None>
 
 val kotlinCompileLimit = gradle.sharedServices.registerIfAbsent("kotlinCompileLimit", KotlinCompileLimit::class) {
-    maxParallelUsages = 3
+    maxParallelUsages = 2
 }
 
 tasks.withType<KotlinCompile>().configureEach {

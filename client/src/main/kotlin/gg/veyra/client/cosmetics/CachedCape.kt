@@ -6,19 +6,18 @@ import org.apache.logging.log4j.LogManager
 import gg.veyra.VeyraConstants
 import gg.veyra.client.CosmeticMotion
 import gg.veyra.client.VeyraCosmeticsConfig
+import gg.veyra.client.cosmetics.render.CapeShader
 import java.awt.image.BufferedImage
 
 //? if > 1.8.9 {
-//? if >= 26.4 {
-/*import gg.veyra.client.utils.DynamicTexture
-import gg.veyra.client.utils.register
-*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture
-//?}
 import gg.veyra.client.render.NativeImage
 import gg.veyra.client.utils.copyFrameInto
+import gg.veyra.client.utils.uploadCorner
 //?} else {
 /*import net.minecraft.client.render.texture.DynamicTexture
+import gg.veyra.client.utils.readArgb
+import gg.veyra.client.utils.uploadCorner
 *///?}
 
 internal const val DEFAULT_MILLIS_PER_FRAME = 100L
@@ -37,7 +36,13 @@ class CachedCape(
     glow: BufferedImage? = null,
     private val name: String = id.toString(),
     private val timeline: CapeTimeline? = null,
+    /** The frames hold only the cape's own corner of the 64x32 layout, as Lunar's textures do. */
+    private val cropped: Boolean = false,
+    /** Draws the cape instead of its texture wherever that is possible, reading [samplers]. */
+    val shader: CapeShader? = null,
+    samplers: List<BufferedImage> = emptyList(),
 ) {
+    private val samplerLayers = samplers.mapIndexed { i, image -> CachedCape(id, image, 1, name = "${id}_sampler$i") }
     private val glowLayer: CachedCape? = glow?.let { CachedCape(id, it, 1, name = "${id}_glow") }
 
     // a static cape is uploaded once, so its decoded copy is dropped after that
@@ -46,8 +51,10 @@ class CachedCape(
     private val frameHeight = sheet.height / frames
     //? if > 1.8.9 {
     private var pixels: NativeImage? = null
-    private var frameBuffer: IntArray? = null
+    /** What the texture was made from, when it is larger than a frame. */
+    private var layout: NativeImage? = null
     //?}
+    private var frameBuffer: IntArray? = null
     private var texture: DynamicTexture? = null
     @Volatile
     private var location: Identifier? = null
@@ -60,21 +67,25 @@ class CachedCape(
         if (registerFailed || sheet == null) return
         //? if > 1.8.9 {
         var image: NativeImage? = null
+        var whole: NativeImage? = null
         //?}
+        val fullWidth = if (cropped) capeLayoutWidth(width) else width
+        val fullHeight = if (cropped) capeLayoutHeight(frameHeight) else frameHeight
         runCatching {
             //? if > 1.8.9 {
             val frame = NativeImage(width, frameHeight, true).also { image = it }
+            if (cropped) whole = NativeImage(fullWidth, fullHeight, true)
             val dynamic = DynamicTexture(
                 //?if >= 1.21.5 {
                  { "veyra:cape/$name" },
                 //?}
-                frame,
+                whole ?: frame,
             )
             Minecraft.getInstance().textureManager.register(texturePath(), dynamic)
             pixels = frame
-            if (frames > 1) frameBuffer = IntArray(width * frameHeight)
+            layout = whole
             //?} else {
-            /*val dynamic = DynamicTexture(width, frameHeight)
+            /*val dynamic = DynamicTexture(fullWidth, fullHeight)
             Minecraft.getInstance().textureManager.register(texturePath(), dynamic)
             *///?}
             texture = dynamic
@@ -86,6 +97,7 @@ class CachedCape(
             registerFailed = true
             //? if > 1.8.9 {
             runCatching { image?.close() }
+            runCatching { whole?.close() }
             //?}
             LOGGER.error("Failed to register cape texture for cosmetic {}", id, it)
             return
@@ -93,16 +105,24 @@ class CachedCape(
         drawFrame(0)
     }
 
+    /** The registered textures of the [shader], or null if one is missing. */
+    fun samplerTextures(): List<Identifier>? =
+        if (samplerLayers.isEmpty()) listOf(texturePath()) else samplerLayers.map { if (it.asResource() == null) return null else it.texturePath() }
+
     fun release() {
         glowLayer?.release()
+        samplerLayers.forEach(CachedCape::release)
         if (texture == null) return
         //? if > 1.8.9 {
         Minecraft.getInstance().textureManager.release(texturePath())
+        // the texture closes the image it was made from
+        if (layout != null) pixels?.close()
         pixels = null
-        frameBuffer = null
+        layout = null
         //?} else {
         /*Minecraft.getInstance().textureManager.close(texturePath())
         *///?}
+        frameBuffer = null
         texture = null
         location = null
         shownFrame = -1
@@ -142,17 +162,28 @@ class CachedCape(
         val source = sheet ?: return
         val target = pixels ?: return
         val dynamic = texture ?: return
+        if (frames > 1 && frameBuffer == null) frameBuffer = IntArray(width * frameHeight)
         source.copyFrameInto(target, capeFrameOffset(frameHeight, frame), frameBuffer)
+        if (layout != null) dynamic.uploadCorner(target) else dynamic.upload()
         //?} else {
         /*if (!Minecraft.getInstance().isOnSameThread) return
         if (frame == shownFrame) return
         val source = sheet ?: return
         val dynamic = texture ?: return
-        source.getRGB(0, capeFrameOffset(frameHeight, frame), width, frameHeight, dynamic.pixels, 0, width)
+        if (cropped) {
+            val buffer = frameBuffer ?: IntArray(width * frameHeight).also { frameBuffer = it }
+            source.readArgb(capeFrameOffset(frameHeight, frame), frameHeight, buffer)
+            dynamic.uploadCorner(buffer, width, frameHeight)
+        } else {
+            source.readArgb(capeFrameOffset(frameHeight, frame), frameHeight, dynamic.pixels)
+            dynamic.upload()
+        }
         *///?}
-        dynamic.upload()
         shownFrame = frame
-        if (frames == 1) sheet = null
+        if (frames == 1) {
+            sheet = null
+            frameBuffer = null
+        }
     }
 
     private fun texturePath(): Identifier {
@@ -169,6 +200,10 @@ class CachedCape(
         *///?}
     }
 }
+
+// a cape is 22x17 of the 64x32 layout the cape model reads
+internal fun capeLayoutWidth(width: Int): Int = Math.round(width * 64 / 22f)
+internal fun capeLayoutHeight(height: Int): Int = Math.round(height * 32 / 17f)
 
 internal fun capeFrameIndex(millis: Long, frames: Int, millisPerFrame: Long = DEFAULT_MILLIS_PER_FRAME): Int =
     if (frames <= 1) {

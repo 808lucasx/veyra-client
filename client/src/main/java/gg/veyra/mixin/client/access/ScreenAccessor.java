@@ -8,8 +8,8 @@ import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 //? if >= 26.4 {
-/*import java.util.List;
-import org.spongepowered.asm.mixin.gen.Accessor;
+/*import org.spongepowered.asm.mixin.gen.Accessor;
+import java.util.List;
 *///?}
 
 @Mixin(Screen.class)
@@ -19,7 +19,7 @@ public interface ScreenAccessor {
 
     //? if >= 26.4 {
     /*@Accessor("renderables")
-    List<Renderable> veyraRenderables();
+    List<Renderable> veyra$renderables();
     *///?} else {
     @Invoker("addRenderableOnly")
     <T extends Renderable> T veyraAddRenderableOnly(T renderable);

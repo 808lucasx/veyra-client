@@ -16,6 +16,7 @@ import org.polyfrost.oneconfig.internal.legacy.PlayerSkin
 *///?}
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.cosmetics.CosmeticSync
+import gg.veyra.client.network.http.PolyAuthorization
 import gg.veyra.client.party.PartyRepository
 import gg.veyra.client.party.PartyScene
 import gg.veyra.client.social.FriendsRepository
@@ -60,7 +61,7 @@ object LobbyFriends {
     fun tick() {
         if (++ticks < REFRESH_TICKS) return
         ticks = 0
-        refresh()
+        if (!PolyAuthorization.isSignInBlocked()) refresh()
     }
 
     fun cast(): LobbyCast {

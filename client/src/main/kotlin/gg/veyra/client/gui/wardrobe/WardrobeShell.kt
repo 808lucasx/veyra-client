@@ -165,12 +165,15 @@ internal fun WardrobeShell(
     )
     val selectionPreview = outfitPreview ?: skinPreview ?: itemPreview ?: emotePreview
     val previewRotation = remember { PreviewRotation(FRONT_YAW_DEG) }
+    val shownVariant = selectedOwned?.let { selectedVariantId(it, variantPicks) }
+    val ownedShowsBack = rememberShowsBack(selectedOwned?.type, selectedOwned?.artId(shownVariant))
+    val shopShowsBack = rememberShowsBack(selectedShop?.type, selectedShop?.let { selectedStoreVariant(it, storeVariantPicks, ownedIds) }?.artId)
     val selectionShowsBack = if (selection == null) {
         null
     } else {
         selectedMojang != null ||
-            selectedOwned?.type?.let { it in BACK_VIEW_TYPES } == true ||
-            selectedShop?.type?.let { it in BACK_VIEW_TYPES } == true
+            ownedShowsBack ||
+            shopShowsBack
     }
     val activeAnchorLabel by remember(anchors) {
         derivedStateOf { anchors.firstOrNull { it.second == activeAnchor }?.first }
@@ -178,7 +181,7 @@ internal fun WardrobeShell(
     val scrollShowsBack = section == WardrobeSection.Cosmetics && activeAnchorLabel == CosmeticType.Cape.displayName
     var showBack by remember { mutableStateOf(false) }
     LaunchedEffect(scrollShowsBack) { showBack = scrollShowsBack }
-    LaunchedEffect(selection) { selectionShowsBack?.let { showBack = it } }
+    LaunchedEffect(selection, selectionShowsBack) { selectionShowsBack?.let { showBack = it } }
     var rotationResets by remember { mutableIntStateOf(0) }
     LaunchedEffect(showBack, rotationResets) {
         if (previewRotation.userRotated) return@LaunchedEffect

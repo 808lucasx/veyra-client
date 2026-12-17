@@ -4,6 +4,8 @@ import net.minecraft.resources.Identifier
 import gg.veyra.client.cosmetics.signals.PlayerSignalRecord
 import gg.veyra.client.cosmetics.signals.PlayerSignals
 import gg.veyra.client.emotes.playback.EmoteScene
+import gg.veyra.client.lunar.LunarEmote
+import gg.veyra.client.lunar.LunarParticles
 
 class Emote internal constructor(
     val id: Identifier,
@@ -24,6 +26,9 @@ class Emote internal constructor(
     internal val allowsSwimming: Boolean = false,
     internal val mainDelay: Float = 0f,
     internal val controlled: Boolean = false,
+    /** How Lunar bends the player in this emote, if it is one of its own. */
+    internal val lunar: LunarEmote? = null,
+    internal val particles: LunarParticles.Effect? = null,
 ) {
     val isDuo: Boolean
         get() = roles.size >= 2

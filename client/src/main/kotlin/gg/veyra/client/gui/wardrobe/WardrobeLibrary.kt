@@ -111,17 +111,17 @@ internal fun OutfitThumbnail(outfit: OutfitInfo, modifier: Modifier) {
         outfitPreviewSource(outfit.equipped, mojangCape, skin, PreviewTint(outfit.particleColor))
     }
     val loaded = outfit.equipped.count { (slot, id) -> isOutfitAssetLoaded(slot, id) }
-    val capeId = outfit.equipped[BodySlot.Cape]
+    val framing = remember(source) { PreviewFraming(FRONT_YAW_DEG, 0.42f, 0.52f).fit(source, player = true) }
     PlayerPreview(
         modifier,
         source = source,
         autoSpin = false,
         allowDrag = false,
-        modelScale = 0.42f,
-        verticalAnchor = 0.52f,
+        modelScale = framing.modelScale,
+        verticalAnchor = framing.verticalAnchor,
         initialYaw = FRONT_YAW_DEG,
         previewKey = "outfit-${outfit.id}-${outfit.updatedAt}-$loaded-${mojangCape != null}-${skin?.texture}-${outfit.particleColor}",
-        live = BodySlot.Aura in outfit.equipped || (capeId != null && CosmeticAssetCache.isCapeAnimated(capeId)),
+        live = BodySlot.Aura in outfit.equipped || (source as? PlayerPreviewSource.Override)?.moves() == true,
     )
 }
 

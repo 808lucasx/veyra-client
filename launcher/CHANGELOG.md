@@ -2,6 +2,33 @@
 
 Veyra Client launcher. Earlier history belongs to upstream OneLauncher (see `UPSTREAM.md`).
 
+## 0.3.0 (2026-12-16)
+
+Includes OneLauncher 2.15.0 and the fixes made after it.
+
+### New
+
+- `veyra` command line tool: manage and launch instances, mods, accounts, Java and settings from a terminal. It is a separate download on the release page.
+- Environment variables, globally and per instance
+- Duplicate an instance in its settings
+- Sort versions by Minecraft version, and search installed mods by author
+- Import resource packs and shaders with "From Minecraft"
+- Thread dump button on the live log, and a setting for how much log is kept
+- Drop a skin file on the launcher to add it
+- GameMode and MangoHud switches on Linux
+
+### Fixed
+
+- Unpacking big modpacks is much faster, and mods a pack lists as switched off stay off
+- CurseForge mods that block downloads can be added by hand
+- Interrupted downloads of Java and game files resume or retry
+- Bundle updates keep the loader version you picked and no longer switch off a mod you run
+- A failed sign-in renewal is no longer retried on every request
+- Stop lets the game save first on Windows
+- Crash reports name damaged files, bad Java flags and low memory more clearly
+- The wardrobe preview shows glowing capes
+- The custom Veyra endpoint setting has its name and description again
+
 ## 0.2.3 (2026-12-14)
 
 ### Minecraft folders

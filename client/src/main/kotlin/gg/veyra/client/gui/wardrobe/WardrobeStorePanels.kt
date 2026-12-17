@@ -2,6 +2,10 @@
 
 package gg.veyra.client.gui.wardrobe
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -189,16 +193,20 @@ internal fun StoreDetailPanel(
                 EnsureEmoteLoaded(emoteId)
                 val loading = remember(emoteId) { PlayerPreviewSource.Override(CosmeticEquipment(), emote = emoteId?.let { PreviewEmote(it, PreviewEmotes.nextPlay()) }) }
                 val fades = info.type != CosmeticType.Boots
+                var aspect by remember { mutableFloatStateOf(0f) }
+                val anchor = when (info.type) {
+                    CosmeticType.Hat -> 0.70f
+                    CosmeticType.Boots -> 0.44f
+                    else -> 0.56f
+                }
+                val framing = rememberWornFraming(source ?: loading, PreviewFraming(FRONT_YAW_DEG, 0.5f, anchor), aspect)
                 PlayerPreview(
-                    Modifier.align(Alignment.Center).fillMaxWidth().height(330.dp),
+                    Modifier.align(Alignment.Center).fillMaxWidth().height(330.dp).onSizeChanged { aspect = it.width / it.height.coerceAtLeast(1).toFloat() },
                     source = source ?: loading,
                     autoSpin = false,
                     bottomFadeFraction = if (fades) STORE_PREVIEW_FADE_FRACTION else 0f,
-                    verticalAnchor = when (info.type) {
-                        CosmeticType.Hat -> 0.70f
-                        CosmeticType.Boots -> 0.44f
-                        else -> 0.56f
-                    },
+                    modelScale = framing.modelScale,
+                    verticalAnchor = framing.verticalAnchor,
                     initialYaw = FRONT_YAW_DEG,
                     previewKey = "store-detail-${variant.id}",
                     live = true,

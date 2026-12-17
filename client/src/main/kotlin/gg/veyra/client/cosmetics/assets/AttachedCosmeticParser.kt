@@ -13,6 +13,7 @@ import gg.veyra.client.cosmetics.colors.CosmeticPalettes
 import gg.veyra.client.cosmetics.render.CosmeticScene
 import gg.veyra.client.cosmetics.runtime.AttachedCosmetic
 import gg.veyra.client.network.http.responses.BodySlot
+import gg.veyra.client.lunar.LunarPose
 import gg.veyra.client.utils.PlusRendererNatives
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -60,8 +61,9 @@ internal object AttachedCosmeticParser {
             }
             CosmeticBundles.Worn.Legacy -> Unit
         }
-        val lunar = runCatching { gg.veyra.client.lunar.LunarPose.find(hash) }
+        val lunar = runCatching { LunarPose.find(hash) }
             .onFailure { logger.warn("Could not load original controllers for {}", cosmeticId, it) }.getOrNull()
+        if (lunar?.particles != null) ParticleTextures.load(root)
         val geometryAsset = DiskAssetReader.findFirst(root) { path ->
             path.endsWith(".geo.json") && !path.endsWith("player.geo.json")
         }
@@ -89,9 +91,10 @@ internal object AttachedCosmeticParser {
         val scene = try {
             // plusrenderer attaches unparented Blockbench exports to the slot's body part and reads sheets off the PNG's size
             val (width, height) = DiskAssetReader.pngSize(textureFile) ?: (0 to 0)
-            CosmeticScene(lunar?.geometry ?: geometryAsset?.readText() ?: model!!.mesh.geometry, slot, anchor?.serializedName, width, height, scale, model?.mesh, lunar).also {
-                it.textureTimeline = CapeTimeline.forSheet(textureFile.toFile(), width, height)
-            }
+            CosmeticScene(
+                geometryAsset?.readText() ?: model!!.mesh.geometry, slot, anchor?.serializedName, width, height, scale, model?.mesh, lunar,
+                CapeTimeline.forSheet(textureFile.toFile(), width, height),
+            )
         } catch (ex: Exception) {
             logger.error("Failed to load attached cosmetic {}", cosmeticId, ex)
             bundleFailure()
@@ -103,7 +106,8 @@ internal object AttachedCosmeticParser {
         }
 
         return try {
-            if (scene.isEmpty) {
+            // some of Lunar's auras are nothing but particles
+            if (scene.isEmpty && lunar?.particles == null) {
                 logger.warn("Cosmetic {} geometry {} has no cubes", cosmeticId, geometryAsset?.relativePath)
 
                 scene.close()

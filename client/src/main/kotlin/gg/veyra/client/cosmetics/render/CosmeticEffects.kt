@@ -77,6 +77,7 @@ object CosmeticEffects {
         CosmeticWearers.begin()
         FirstPersonEffects.add()
         CosmeticMoments.addRows()
+        ParticleScenes.add()
     }
 
     private fun place(pose: Pose, moment: CosmeticMoments.Detached) {
@@ -127,8 +128,11 @@ object CosmeticEffects {
         quads[at + Renderer.QUAD_TEXTURE].toInt() == texture &&
             (quads[at + Renderer.QUAD_BLEND] >= 0.5f) == additive
 
-    private fun emit(scene: EffectSource, texture: Int, additive: Boolean, matrix: Matrix4f, buffer: VertexConsumer, lit: Boolean = false) {
+    private fun emit(scene: EffectSource, texture: Int, additive: Boolean, matrix: Matrix4f, buffer: VertexConsumer, lit: Boolean = false, turned: Boolean = false) {
         val quads = scene.quads
+        UP.set(0f, 1f, 0f)
+        // a preview stands upside down, and shading that follows the light of the menu would darken it
+        if (turned) matrix.transformDirection(UP).normalize()
         lightCached = false
         for (q in 0 until scene.quadCount) {
             val at = q * Renderer.QUAD_FLOATS
@@ -142,7 +146,7 @@ object CosmeticEffects {
                 buffer.addVertex(
                     POSITION.x, POSITION.y, POSITION.z, color,
                     quads[v + 3], quads[v + 4],
-                    NO_OVERLAY, light, 0f, 1f, 0f,
+                    NO_OVERLAY, light, UP.x, UP.y, UP.z,
                 )
             }
         }
@@ -241,6 +245,7 @@ object CosmeticEffects {
         val textures = source.effectTextures
         for (texture in textures.indices) {
             for (additive in BLENDS) {
+                if (!source.uses(texture, additive)) continue
                 collector.submitCustomGeometry(poseStack, renderType(textures[texture], additive), PreviewBatch(source, frame, texture, additive, placed))
             }
         }
@@ -305,7 +310,7 @@ object CosmeticEffects {
     internal fun drawPreview(source: EffectSource, model: Matrix4f, poseStack: PoseStack, buffers: MultiBufferSource) {
         val matrix = Matrix4f(poseStack.last().pose()).mul(model)
         forEachPreviewBatch(source) { texture, additive ->
-            emit(source, texture, additive, matrix, buffers.getBuffer(renderType(source.effectTextures[texture], additive)), lit = true)
+            emit(source, texture, additive, matrix, buffers.getBuffer(renderType(source.effectTextures[texture], additive)), lit = true, turned = true)
         }
     }
 
@@ -373,7 +378,7 @@ object CosmeticEffects {
         forEachPreviewBatch(source) { texture, additive ->
             VertexConsumer.draw(source.effectTextures[texture], true) { buffer ->
                 if (additive) GlStateManager.blendFunc(770, 1)
-                emit(source, texture, additive, model, buffer, lit = true)
+                emit(source, texture, additive, model, buffer, lit = true, turned = true)
             }
         }
         GlStateManager.blendFunc(770, 771)
@@ -396,6 +401,7 @@ object CosmeticEffects {
     private var lightZ = 0
     private var lightValue = 0
     private val POSITION = Vector3f()
+    private val UP = Vector3f()
     private val LIGHT_POS = BlockPos.MutableBlockPos()
     private val MODEL = Matrix4f()
     private val MODEL_NORMAL = Matrix3f()

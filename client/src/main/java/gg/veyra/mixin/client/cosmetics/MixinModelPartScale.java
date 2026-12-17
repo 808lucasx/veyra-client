@@ -1,7 +1,8 @@
 package gg.veyra.mixin.client.cosmetics;
 
 //? if = 1.8.9 {
-/*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+/*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.render.model.ModelPart;
 import net.minecraft.client.render.platform.GlStateManager;
@@ -43,6 +44,19 @@ public class MixinModelPartScale implements ModelPartScaleAccess {
         veyra$scaleX = x;
         veyra$scaleY = y;
         veyra$scaleZ = z;
+    }
+
+    @Unique
+    private boolean veyra$replaced;
+
+    @Override
+    public void veyra$setReplaced(boolean replaced) {
+        veyra$replaced = replaced;
+    }
+
+    @ModifyExpressionValue(method = "transform", at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/model/ModelPart;visible:Z"))
+    private boolean veyra$carryReplaced(boolean visible) {
+        return visible || veyra$replaced;
     }
 
     @Unique

@@ -49,6 +49,12 @@ import gg.veyra.mixin.client.signals.SignalsTimerAccessor
 
 object CosmeticRenderer {
     private const val CHESTPLATE_BACK_OFFSET = 1.5f
+    private const val CAPE_BACK_OFFSET = 1f
+    // Vanilla CapeLayer pushes the cape 0.06875 blocks back over chest armor.
+    //? if > 1.21.1 {
+    private const val ARMORED_CAPE_SHIFT = 1.1f
+    //?} else
+    /*private const val ARMORED_CAPE_SHIFT = 0f*/
     private val root = FloatArray(12)
 
     private class Draw
@@ -62,12 +68,13 @@ object CosmeticRenderer {
         var color = 0
         var translucent = false
         var model = false
+        var run = ALL_RUNS
         //? if >= 1.21.10 {
         var lightCoords = 0
         var overlay = 0
 
         override fun render(pose: VanillaPoseStack.Pose, buffer: VanillaVertexConsumer) {
-            scene.emit(frame, row, pose, buffer, lightCoords, overlay, color)
+            scene.emit(frame, row, pose, buffer, lightCoords, overlay, color, run)
         }
         //?}
     }
@@ -100,6 +107,7 @@ object CosmeticRenderer {
         equipment: CosmeticEquipment,
         particleColor: Int?,
         chestplateEquipped: Boolean,
+        capeShown: Boolean,
         hiddenSlots: Set<BodySlot>,
         wearer: Long,
         preview: Boolean,
@@ -111,7 +119,7 @@ object CosmeticRenderer {
         layerRoot(poseStack, preview)
         if (preview) PreviewEffects.place(tracked, poseStack.last().pose(), root)
         val overlay = LivingEntityRenderer.getOverlayCoords(state, 0f)
-        val draws = draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, hiddenSlots)
+        val draws = draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, capeShown, hiddenSlots)
         for (at in 0 until draws.size) {
             val draw = draws[at]
             if (!draw.model) continue
@@ -137,6 +145,7 @@ object CosmeticRenderer {
         equipment: CosmeticEquipment,
         particleColor: Int?,
         chestplateEquipped: Boolean,
+        capeShown: Boolean,
         hiddenSlots: Set<BodySlot>,
         wearer: Long,
         preview: Boolean,
@@ -148,12 +157,12 @@ object CosmeticRenderer {
         layerRoot(poseStack, preview)
         if (preview) PreviewEffects.place(tracked, poseStack.last().pose(), root)
         val overlay = LivingEntityRenderer.getOverlayCoords(player, 0f)
-        val draws = draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, hiddenSlots)
+        val draws = draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, capeShown, hiddenSlots)
         for (at in 0 until draws.size) {
             val draw = draws[at]
             if (!draw.model) continue
             val buffer = bufferSource.getBuffer(BedrockAttachedModelRenderer.renderType(draw.texture, draw.translucent))
-            draw.scene.emit(draw.frame, draw.row, poseStack.last(), buffer, lightCoords, overlay, draw.color)
+            draw.scene.emit(draw.frame, draw.row, poseStack.last(), buffer, lightCoords, overlay, draw.color, draw.run)
         }
         if (preview) {
             for (source in previewSources(tracked, draws)) {
@@ -170,6 +179,7 @@ object CosmeticRenderer {
         equipment: CosmeticEquipment,
         particleColor: Int?,
         chestplateEquipped: Boolean,
+        capeShown: Boolean,
         hiddenSlots: Set<BodySlot>,
         wearer: Long,
     ) {
@@ -177,7 +187,7 @@ object CosmeticRenderer {
         val events = renderContext.signals.events(PlayerSignals.READER_COSMETICS)
         if (renderContext.isInvisible) return
         layerRoot(poseStack, false)
-        draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, hiddenSlots, collect = true)
+        draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, capeShown, hiddenSlots, collect = true)
     }
     *///?} else {
     /*fun render(
@@ -188,6 +198,7 @@ object CosmeticRenderer {
         equipment: CosmeticEquipment,
         particleColor: Int?,
         chestplateEquipped: Boolean,
+        capeShown: Boolean,
         hiddenSlots: Set<BodySlot>,
         wearer: Long = Renderer.PREVIEW_WEARER,
         entityId: Int = 0,
@@ -203,7 +214,7 @@ object CosmeticRenderer {
             GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, modelView)
             PreviewEffects.place(tracked, Matrix4f(modelView).mul(poseStack.last().pose()), root)
         }
-        val draws = draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, hiddenSlots)
+        val draws = draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, capeShown, hiddenSlots)
         for (at in 0 until draws.size) {
             val draw = draws[at]
             if (!draw.model) continue
@@ -224,6 +235,7 @@ object CosmeticRenderer {
         equipment: CosmeticEquipment,
         particleColor: Int?,
         chestplateEquipped: Boolean,
+        capeShown: Boolean,
         hiddenSlots: Set<BodySlot>,
         wearer: Long,
         entityId: Int,
@@ -233,7 +245,7 @@ object CosmeticRenderer {
         val events = renderContext.signals.events(PlayerSignals.READER_COSMETICS)
         if (renderContext.isInvisible) return
         entityRoot(entityId, false, playerModel)
-        draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, hiddenSlots, collect = true)
+        draws(tracked, events, equipment, renderContext, playerModel, particleColor, chestplateEquipped, capeShown, hiddenSlots, collect = true)
     }
 
     private val modelView = BufferUtils.createFloatBuffer(16)
@@ -244,7 +256,7 @@ object CosmeticRenderer {
         var light = 0
 
         override fun invoke(buffer: VertexConsumer) {
-            draw.scene.emit(draw.frame, draw.row, pose.last(), buffer, light, 0, draw.color)
+            draw.scene.emit(draw.frame, draw.row, pose.last(), buffer, light, 0, draw.color, draw.run)
         }
     }
 
@@ -287,6 +299,7 @@ object CosmeticRenderer {
             val source = draws[at].scene.previewSource(wearer.id) ?: continue
             if (sources.none { it === source }) sources += source
         }
+        ParticleScenes.previews(wearer, sources)
         return sources
     }
 
@@ -303,10 +316,12 @@ object CosmeticRenderer {
         playerModel: PlayerModel,
         particleColor: Int?,
         chestplateEquipped: Boolean,
+        capeShown: Boolean,
         hiddenSlots: Set<BodySlot>,
         collect: Boolean = false,
     ): List<Draw> {
         val owner = CosmeticWearers.colorOwner(wearer)
+        val wearsCape = capeShown || (equipment.get(BodySlot.Cape) != null && BodySlot.Cape !in hiddenSlots)
         val draws = drawList
         draws.clear()
         //? if < 1.21.10
@@ -314,11 +329,23 @@ object CosmeticRenderer {
         for (slot in BODY_SLOTS) {
             val cosmetic = equipment.get(slot)?.cosmetic ?: continue
             val bits = if (wearer.preview) events or PreviewTryOn.equipEvents(cosmetic.cosmeticId) else events
-            if (cosmetic.slot in hiddenSlots) continue
+            if (cosmetic.slot in hiddenSlots || !CosmeticBody.shows(cosmetic, renderContext.signals, playerModel)) continue
             val tint = particleColor?.takeIf { cosmetic.slot == BodySlot.Aura && cosmetic.scene.asset == null }
-            val backOffset = if (chestplateEquipped && (cosmetic.slot == BodySlot.Backpack || cosmetic.slot == BodySlot.Tail)) CHESTPLATE_BACK_OFFSET else 0f
-            val drawn = draw(wearer, cosmetic, owner, playerModel, renderContext, backOffset, bits, tint, collect, equipped = true)
-            if (drawn != null) draws.add(drawn)
+            val backOffset = when {
+                // original Lunar placements already leave room for armor and capes
+                cosmetic.scene.lunar != null -> 0f
+                chestplateEquipped && (cosmetic.slot == BodySlot.Backpack || cosmetic.slot == BodySlot.Tail) -> CHESTPLATE_BACK_OFFSET
+                // only vanilla's cape layer gets the armor shift; engine capes stay put
+                cosmetic.slot == BodySlot.Wings && capeShown -> CAPE_BACK_OFFSET + if (chestplateEquipped) ARMORED_CAPE_SHIFT else 0f
+                cosmetic.slot == BodySlot.Wings && wearsCape -> CAPE_BACK_OFFSET
+                else -> 0f
+            }
+            val drawn = draw(wearer, cosmetic, owner, playerModel, renderContext, backOffset, bits, tint, collect, equipped = true) ?: continue
+            draws.add(drawn)
+            if (drawn.scene.wearsSkin) {
+                drawn.run = COSMETIC_RUN
+                renderContext.skin?.let { draws.add(skinDraw(drawn, it)) }
+            }
         }
         if (BonusEffects.SLOT !in hiddenSlots) {
             val bonuses = if (wearer.preview) BonusEffects.loaded(PreviewTryOn.previewBonuses()) else if (owner != null) BonusEffects.forPlayer(owner) else emptyList()
@@ -330,6 +357,17 @@ object CosmeticRenderer {
             }
         }
         return draws
+    }
+
+    private fun skinDraw(of: Draw, skin: Identifier): Draw = obtainDraw().apply {
+        texture = skin
+        scene = of.scene
+        frame = of.frame
+        row = of.row
+        color = of.color
+        translucent = of.translucent
+        model = of.model
+        run = WEARER_SKIN_RUN
     }
 
     private fun draw(
@@ -347,6 +385,7 @@ object CosmeticRenderer {
         if (!RemoteTextures.isRegistered(cosmetic.texture)) return null
         val colors = if (owner != null) CosmeticColors.get(owner, cosmetic.cosmeticId, wearer.preview) else null
         if (owner != null && cosmetic.scene.hasEffects) cosmetic.scene.paint(wearer.id, cosmetic.colorway, colors)
+        cosmetic.scene.lunar?.particles?.let { ParticleScenes.wear(wearer, cosmetic.slot, it, playerModel, root) }
         val bits = if (equipped) events or CosmeticEquips.events(wearer, cosmetic) else events
         val scene = cosmetic.scene.movingAt(renderContext.signals.query(PlayerSignals.GROUND_SPEED))
         val row = scene.add(wearer, playerModel, renderContext, backOffset, bits, root, collect)
@@ -357,6 +396,7 @@ object CosmeticRenderer {
         draw.scene = scene
         draw.frame = CosmeticWearers.frame
         draw.row = row
+        draw.run = ALL_RUNS
         draw.color = tint ?: -1
         draw.translucent = (tint != null && (tint ushr 24) != 0xFF) || RemoteTextures.isTranslucent(texture)
         draw.model = cosmetic.scene.showsModel(wearer, cosmetic.slot)

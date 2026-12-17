@@ -166,7 +166,7 @@ jobs:
           [ -n "$CURSEFORGE" ] && export VEYRA_CURSEFORGE_API_KEY="$CURSEFORGE"
           [ -n "$DISCORD" ] && export VEYRA_DISCORD_CLIENT_ID="$DISCORD"
           [ -n "$SENTRY" ] && export VEYRA_SENTRY_DSN="$SENTRY"
-          cargo build --release --bin veyra_app ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }}
+          cargo build --release --bin veyra_app --bin veyra ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }}
 
       - name: (Windows) Stage app-local VC++ runtime
         if: matrix.os_key == 'windows'
@@ -224,6 +224,18 @@ jobs:
           ARCH: ${{ matrix.arch }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: bash ../.github/scripts/upload-release-assets.sh
+
+      - name: Upload the command line tool
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          OUT_DIR: ${{ matrix.target != '' && format('target/{0}/release', matrix.target) || 'target/release' }}
+          EXT: ${{ matrix.os_key == 'windows' && '.exe' || '' }}
+          CLI_NAME: veyra-cli-${{ matrix.os_key }}-${{ matrix.arch }}
+        run: |
+          mkdir -p dist
+          cp "$OUT_DIR/veyra$EXT" "dist/$CLI_NAME$EXT"
+          gh release upload "$TAG" "dist/$CLI_NAME$EXT" --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Upload manifest fragment
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

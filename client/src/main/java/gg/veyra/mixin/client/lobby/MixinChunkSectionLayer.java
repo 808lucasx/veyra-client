@@ -19,8 +19,10 @@ import org.spongepowered.asm.mixin.injection.At;
 public class MixinChunkSectionLayer {
     @ModifyReturnValue(method = "pipeline", at = @At("RETURN"))
     //? if >= 26.4 {
-    /*private RenderPipeline veyra$lobbyTerrain(RenderPipeline original, boolean multiDraw, boolean improvedFog, boolean cloudsInFog, boolean wireframe, OitStage oitStage, boolean hasWaterMask) {
-        return LobbyPipelines.select((ChunkSectionLayer) (Object) this, multiDraw, !wireframe && oitStage == null, original);
+    /*private RenderPipeline veyra$lobbyTerrain(
+        RenderPipeline original, boolean multiDraw, boolean improvedFog, boolean cloudsInFog, boolean wireframe, OitStage oitStage, boolean hasWaterMask
+    ) {
+        return LobbyPipelines.select((ChunkSectionLayer) (Object) this, multiDraw, original);
     }
     *///?} elif >= 26.3 {
     private RenderPipeline veyra$lobbyTerrain(RenderPipeline original, boolean multiDraw) {

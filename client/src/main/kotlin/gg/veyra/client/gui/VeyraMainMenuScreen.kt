@@ -107,6 +107,7 @@ import gg.veyra.client.gui.lobbyshell.LocalGlassRegistry
 import gg.veyra.client.gui.lobbyshell.LocalRootSize
 import gg.veyra.client.gui.lobbyshell.sceneBlur
 import gg.veyra.client.host.HostWorldManager
+import gg.veyra.client.launcher.AccountSwitch
 import gg.veyra.client.utils.ClientPlatform
 import gg.veyra.privacy.PrivacyConsent
 import java.util.Base64
@@ -142,6 +143,10 @@ class VeyraMainMenuScreen :
 
     override val closeOnEscape: Boolean get() = false
 
+    //? if >= 1.21.10 {
+    override fun canInterruptWithAnotherScreen(): Boolean = true
+    //?}
+
     //? if = 1.8.9 {
     /*override fun render(mouseX: Int, mouseY: Int, tickDelta: Float) {
         syncGuiScaleState()
@@ -175,25 +180,13 @@ class VeyraMainMenuScreen :
     override fun renderBackground(ctx: GuiGraphics, mouseX: Int, mouseY: Int, tickDelta: Float) {
     }
     *///?} elif >= 26.1 {
-    //? if >= 26.4 {
-    /*override fun extractRenderState(ctx: GuiGraphicsExtractor) {
-    *///?} else {
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
-    //?}
         syncGuiScaleState()
         MenuPanorama.drawMenuPanorama(ctx, width, height)
-        //? if >= 26.4 {
-        /*super.extractRenderState(ctx)
-        *///?} else {
         super.extractRenderState(ctx, mouseX, mouseY, tickDelta)
-        //?}
     }
 
-    //? if >= 26.4 {
-    /*override fun extractBackground(ctx: GuiGraphicsExtractor) {
-    *///?} else {
     override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
-    //?}
     }
     //?}
 
@@ -589,7 +582,7 @@ private fun RightColumn(modifier: Modifier, screen: Screen, onAccounts: () -> Un
     ) {
         MenuPlayerPreview(Modifier.fillMaxWidth())
         if (!VeyraMainMenuConfig.hideMainMenuAltManager) {
-            AccountPill(name = playerName(), onClick = onAccounts)
+            AccountPill(onClick = onAccounts)
         }
         if (!VeyraMainMenuConfig.hideMainMenuHostWorld && PrivacyConsent.allowsOnlineServices() && gg.veyra.client.network.eos.EosMode.available) {
             HostWorldButton(screen)
@@ -816,8 +809,10 @@ private fun ServerRow(
 }
 
 @Composable
-private fun AccountPill(name: String, onClick: () -> Unit) {
-    val localId = runCatching { Minecraft.getInstance().user.profileId }.getOrNull()
+private fun AccountPill(onClick: () -> Unit) {
+    AccountSwitch.revision
+    val name = playerName()
+    val localId = runCatching { ClientPlatform.localPlayerUuid() }.getOrNull()
     val headShape = PolyTheme.current.checkBoxShape
     val hover = rememberHoverState()
     val ink = ButtonDefaults.contentColor(ControlStyle.Secondary)

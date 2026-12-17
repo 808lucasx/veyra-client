@@ -234,6 +234,7 @@ internal class EmoteScene(asset: CosmeticAsset, meta: JsonObject?, private val l
 .toIntArray(),
             runCount,
             boneCount,
+            mesh?.boneNames(skin, PROPS_SLOT)?.let { names -> IntArray(boneCount) { names[it]?.removePrefix(PROP)?.toIntOrNull() ?: -1 } } ?: IntArray(boneCount) { -1 },
         )
     }
 
@@ -255,6 +256,7 @@ internal class EmoteScene(asset: CosmeticAsset, meta: JsonObject?, private val l
     }
 
     companion object {
+        private const val PROP = "prop"
         const val HEAD = 0
         const val HAT = 1
         const val BODY = 2

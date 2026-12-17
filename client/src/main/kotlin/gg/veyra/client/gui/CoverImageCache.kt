@@ -1,6 +1,7 @@
 package gg.veyra.client.gui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import gg.veyra.libs.ktor.client.call.body
@@ -61,10 +62,11 @@ object CoverImageCache {
 }
 
 @Composable
-fun rememberCoverImage(assetId: Int?): ImageBitmap? =
-    produceState(assetId?.let { CoverImageCache.cached(it) }, assetId) {
+fun rememberCoverImage(assetId: Int?): ImageBitmap? = key(assetId) {
+    produceState(assetId?.let { CoverImageCache.cached(it) }) {
         if (assetId != null && value == null) value = CoverImageCache.get(assetId)
     }.value
+}
 
 object RemoteImageCache {
     private val LOGGER = LogManager.getLogger()
@@ -96,7 +98,8 @@ object RemoteImageCache {
 }
 
 @Composable
-fun rememberRemoteImage(url: String?): ImageBitmap? =
-    produceState(url?.let { RemoteImageCache.cached(it) }, url) {
+fun rememberRemoteImage(url: String?): ImageBitmap? = key(url) {
+    produceState(url?.let { RemoteImageCache.cached(it) }) {
         if (url != null && value == null) value = RemoteImageCache.get(url)
     }.value
+}

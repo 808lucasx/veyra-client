@@ -289,7 +289,7 @@ export async function load(item,signal) {
   const geo=json(names.find(k=>k.endsWith('.geo.json')))?.['minecraft:geometry']?.[0];
   const obj=names.find(k=>k.endsWith('.obj'));
   const texture=files['cape.sheet'] || files['skin.png'] ||
-    files[names.find(k=>k.endsWith('.png') && !k.includes('glow'))];
+    files[names.find(k=>k.endsWith('.png') && !k.includes('glow') && !k.startsWith('veyra_particles/'))];
   const animation=json(names.find(k=>k.endsWith('.animation.json')) ||
     (item.kind==='emote' && names.find(k=>k.endsWith('.json') && k!=='manifest.json')))?.animations;
   const clip=animation && (animation.main || animation.idle || Object.values(animation)[0]);

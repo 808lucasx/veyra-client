@@ -14,6 +14,7 @@ authors.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+veyra_cluster.workspace = true
 veyra_common.workspace = true
 veyra_db.workspace = true
 veyra_events.workspace = true

@@ -15,7 +15,11 @@ object LobbySodiumWave {
     private const val ROOT = "/assets/veyra/shaders/sodium/"
     private const val MAIN = "void main()"
     private const val MARKER = "veyra_waveFront"
-    private const val VERTEX_ANCHOR = "vec3 position = _vert_position + translation;"
+    private val VERTEX_ANCHORS = listOf(
+        "vec3 position = _vert_position + translation;",
+        // Sodium 0.9.4+
+        "vec3 position = (_vert_position + translation) - u_CameraOffset;",
+    )
     private const val VERTEX_CALL = "    position = veyra_lobbyWave(position);"
     private const val LOCATED_VERTEX = "layout(location = 0) out vec4 v_Color;"
     private const val LOCATED_FRAGMENT = "layout(location = 0) in vec4 v_Color;"
@@ -47,7 +51,8 @@ object LobbySodiumWave {
     @JvmStatic
     fun active(): Boolean = LobbyWaveState.active() && !broken && !packInUse()
 
-    private fun packInUse(): Boolean = irisPackInUse() || vitrailPackInUse() || sulkanPackInUse()
+    /** Whether a shader pack replaces the game's shaders. */
+    fun packInUse(): Boolean = irisPackInUse() || vitrailPackInUse() || sulkanPackInUse()
 
     private fun irisPackInUse(): Boolean {
         val (api, query) = irisPack ?: return false
@@ -82,7 +87,7 @@ object LobbySodiumWave {
         if (MARKER in text) return text
         val located = flavour == Flavour.PIPELINE && LOCATED_VERTEX in text
         val declarations = declarations(flavour, "vertex", located) ?: return miss(flavour, "vertex snippet")
-        return splice(text, declarations, VERTEX_ANCHOR, VERTEX_CALL) ?: miss(flavour, "vertex anchor")
+        return VERTEX_ANCHORS.firstNotNullOfOrNull { splice(text, declarations, it, VERTEX_CALL) } ?: miss(flavour, "vertex anchor")
     }
 
     @JvmStatic

@@ -14,6 +14,7 @@ import gg.veyra.client.events.day
 import gg.veyra.client.events.readyAt
 import gg.veyra.client.events.statusAt
 import gg.veyra.client.events.theme
+import gg.veyra.client.gui.lobbyshell.LobbyPage
 import gg.veyra.client.lobby.BoardDoor
 import gg.veyra.client.lobby.DoorLook
 import gg.veyra.client.lobby.GiftDoor
@@ -130,7 +131,7 @@ internal object EventsStage {
 }
 
 @Composable
-internal fun BoxScope.EventRevealHost(onBrowse: (() -> Unit)?) {
+internal fun BoxScope.EventRevealHost(page: LobbyPage, onBrowse: (() -> Unit)?) {
     val (event, slot) = EventsStage.reveal() ?: return
-    ClaimReveal(event, slot, event.theme, onBrowse) { EventsStage.dismiss() }
+    ClaimReveal(event, slot, event.theme, page, onBrowse) { EventsStage.dismiss() }
 }

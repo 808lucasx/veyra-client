@@ -14,6 +14,9 @@ public final class GeoAnimation {
     public final boolean loop;
     final Map<String, Channel[]> bones = new LinkedHashMap<String, Channel[]>();
 
+    private double[] eventTimes = new double[0];
+    private Molang.Expr[] events = new Molang.Expr[0];
+
     private GeoAnimation(String name, double length, boolean loop) { this.name = name; this.length = length; this.loop = loop; }
 
     static final class Key {
@@ -68,9 +71,35 @@ public final class GeoAnimation {
                 anim.bones.put(b.getKey(), channels);
             }
             if (declared <= 0) anim.length = longest;
+            if (a.has("timeline") && a.get("timeline").isJsonObject()) anim.timeline(a.getAsJsonObject("timeline"));
             out.put(e.getKey(), anim);
         }
         return out;
+    }
+
+    private void timeline(JsonObject from) {
+        List<Double> times = new ArrayList<Double>();
+        List<Molang.Expr> scripts = new ArrayList<Molang.Expr>();
+        for (Map.Entry<String, JsonElement> e : from.entrySet()) {
+            double time;
+            try { time = Double.parseDouble(e.getKey()); } catch (NumberFormatException ex) { continue; }
+            for (JsonElement script : e.getValue().isJsonArray() ? e.getValue().getAsJsonArray() : List.of(e.getValue())) {
+                if (!script.isJsonPrimitive()) continue;
+                times.add(time);
+                scripts.add(Molang.compile(script.getAsString()));
+            }
+        }
+        eventTimes = new double[times.size()];
+        for (int i = 0; i < eventTimes.length; i++) eventTimes[i] = times.get(i);
+        events = scripts.toArray(new Molang.Expr[0]);
+    }
+
+    /** Runs the timeline scripts between two moments of the clip. A loop that started over has {@code to} before {@code from}. */
+    void fire(Molang.Scope scope, double from, double to) {
+        for (int i = 0; i < events.length; i++) {
+            double at = eventTimes[i];
+            if (to >= from ? at > from && at <= to : at > from || at <= to) events[i].eval(scope);
+        }
     }
 
     private static Channel channel(JsonElement el, boolean scale) {

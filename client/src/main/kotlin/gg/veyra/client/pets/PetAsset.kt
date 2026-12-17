@@ -58,7 +58,11 @@ class PetAsset internal constructor(
     private var glowPixels: ByteArray? = null,
     /** The OBJ model drawn in place of the bundle's geometry. */
     internal val mesh: CosmeticMesh? = null,
+    private val geometry: String? = null,
 ) {
+    /** Its Lunar program, if it has one. */
+    internal fun companion(): LunarCompanion? = LunarCompanion.of(revision.content, geometry, width, height / frames)
+
     var texture: Identifier? = null
         private set
 

@@ -5,3 +5,7 @@ rustflags = ["-C", "link-arg=/STACK:8388608"]
 
 [target.aarch64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/STACK:8388608"]
+
+# Debug builds of the larger async tests overflow the 2MB a test thread gets by default
+[env]
+RUST_MIN_STACK = "8388608"

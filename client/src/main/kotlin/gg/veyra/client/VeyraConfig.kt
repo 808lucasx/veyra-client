@@ -14,6 +14,7 @@ import org.polyfrost.oneconfig.api.config.v1.annotations.Keybind
 import org.polyfrost.oneconfig.api.config.v1.annotations.Slider
 import org.polyfrost.oneconfig.api.config.v1.annotations.Switch
 import org.polyfrost.oneconfig.api.ui.v1.keybind.KeyModifiers
+import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindManager
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 import gg.veyra.BackendUrl
 import gg.veyra.VeyraConstants
@@ -73,6 +74,9 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
     var onboardingModSettingsVersion = 0
 
     @JvmStatic @Include
+    var onboardingAnsweredCards = mutableListOf<String>()
+
+    @JvmStatic @Include
     var adaptiveBlurApplied = false
 
     @JvmStatic @Include
@@ -100,7 +104,7 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
     @JvmStatic
     @Switch(
         title = "Share Performance Stats",
-        description = "Send your in-game FPS stats, basic hardware info (CPU, GPU, RAM), video settings, installed mods and, while you are AFK, a short spark profile to Veyra so performance regressions get caught and fixed.",
+        description = "Send your in-game FPS stats, the server you play on, basic hardware info (CPU, GPU, RAM), screen resolution, video settings, installed mods and, while you are AFK, a short spark profile to Veyra so performance regressions get caught and fixed.",
     )
     var performanceTelemetry = true
 
@@ -294,15 +298,14 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
     @JvmStatic @Include
     var onboardingGuidesShown = 0
 
-    /** Gamma Utils' brightness as the mod stores it, where 100 is vanilla maximum. */
     @JvmStatic @Include
-    var onboardingGamma = 100f
+    var onboardingGammaEnabled = false
 
     @JvmStatic @Include
-    var onboardingGammaToggled = 1500f
+    var onboardingGamma = 1500f
 
     @JvmStatic @Include
-    var onboardingGammaSmooth = false
+    var onboardingGammaSmooth = true
 
     @JvmStatic @Include
     var onboardingGammaSettled = false
@@ -582,6 +585,9 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
     var voiceSensitivityMigrated = false
 
     @JvmStatic @Include
+    var socialsKeybindMigrated = false
+
+    @JvmStatic @Include
     var voiceSoundMemberVolumes = ""
 
     @JvmStatic @Include
@@ -615,7 +621,7 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
         subcategory = "Keybinds",
         description = "Open the Veyra Socials menu",
     )
-    var socialsMenuKeybind = OneConfigKeybind(intArrayOf(InputConstants.KEY_GRAVE), null, KeyModifiers.SHIFT, 0L) { state ->
+    var socialsMenuKeybind = OneConfigKeybind(intArrayOf(InputConstants.KEY_K), null, KeyModifiers.SHIFT, 0L) { state ->
         if (state) {
             SocialOverlay.toggle()
         }
@@ -774,6 +780,29 @@ object VeyraConfig : Config("${VeyraConstants.ID}.json", "${VeyraConstants.NAME}
             VeyraClient.refresh()
         }
     }
+
+    fun migrateSocialsKeybind() {
+        if (socialsKeybindMigrated) return
+        socialsKeybindMigrated = true
+        if (moveOffOldSocialsDefault(socialsMenuKeybind)) {
+            // not displayName(): key names come from GLFW, which is not up yet here, and the game refuses
+            // to start when anything used it before its own init
+            LOGGER.info("Moved the Socials keybind off Shift + ` to Shift + K")
+            KeybindManager.refreshMinecraftBinding(socialsMenuKeybind)
+        }
+        save()
+    }
+}
+
+internal fun moveOffOldSocialsDefault(bind: OneConfigKeybind): Boolean {
+    val onOldDefault = !bind.hasUnresolvedInputs &&
+        bind.keyCodes?.contentEquals(intArrayOf(InputConstants.KEY_GRAVE)) == true &&
+        bind.mouseBtns?.isNotEmpty() != true &&
+        bind.mods == KeyModifiers.SHIFT &&
+        bind.durationNanos == 0L
+    if (!onOldDefault) return false
+    bind.keyCodes = intArrayOf(InputConstants.KEY_K)
+    return true
 }
 
 /** Folds the pre-split veyra.json into one of the configs made out of it. */

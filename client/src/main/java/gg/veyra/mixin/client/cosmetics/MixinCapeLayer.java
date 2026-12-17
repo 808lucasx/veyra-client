@@ -46,6 +46,9 @@ public abstract class MixinCapeLayer {
     @Unique
     private RenderType veyra$glow;
 
+    @Unique
+    private CachedCape veyra$shaded;
+
     //? if >= 1.21.11 {
     @WrapMethod(method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V")
     private void veyra$followRoot(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot, Operation<Void> original) {
@@ -84,17 +87,19 @@ public abstract class MixinCapeLayer {
     private RenderType veyra$capeType(Identifier texture, Operation<RenderType> original) {
         CachedCape cape = CosmeticAssetCache.capeForTexture(texture);
         veyra$glow = CapeLayers.glowType(cape);
-        return cape != null ? CapeLayers.capeType(texture, cape) : original.call(texture);
+        RenderType type = cape != null ? CapeLayers.capeType(texture, cape) : original.call(texture);
+        veyra$shaded = CapeLayers.shaded(cape, type);
+        return type;
     }
 
     //? if >= 26.3 {
     @WrapOperation(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;III)V"))
     private void veyra$capeGlow(SubmitNodeCollector collector, Model<?> model, Object state, PoseStack pose, RenderType type, int light, int overlay, int outline, Operation<Void> original) {
-        original.call(collector, model, state, pose, type, light, overlay, outline);
+        original.call(collector, model, state, pose, type, light, CapeLayers.shaderOverlay(veyra$shaded, ((AvatarRenderState) state).id, overlay), outline);
     //?} elif >= 1.21.11 {
     /*@WrapOperation(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V"))
     private void veyra$capeGlow(SubmitNodeCollector collector, Model<?> model, Object state, PoseStack pose, RenderType type, int light, int overlay, int outline, ModelFeatureRenderer.CrumblingOverlay crumbling, Operation<Void> original) {
-        original.call(collector, model, state, pose, type, light, overlay, outline, crumbling);
+        original.call(collector, model, state, pose, type, light, CapeLayers.shaderOverlay(veyra$shaded, ((AvatarRenderState) state).id, overlay), outline, crumbling);
     *///?}
     //? if >= 1.21.11 {
         RenderType glow = veyra$glow;
@@ -103,8 +108,8 @@ public abstract class MixinCapeLayer {
     }
     //?} else {
     /*@WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/PlayerModel;renderCloak(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V"))
-    private void veyra$capeGlow(PlayerModel<?> model, PoseStack pose, VertexConsumer buffer, int light, int overlay, Operation<Void> original, @Local(argsOnly = true) MultiBufferSource buffers) {
-        original.call(model, pose, buffer, light, overlay);
+    private void veyra$capeGlow(PlayerModel<?> model, PoseStack pose, VertexConsumer buffer, int light, int overlay, Operation<Void> original, @Local(argsOnly = true) MultiBufferSource buffers, @Local(argsOnly = true) AbstractClientPlayer player) {
+        original.call(model, pose, buffer, light, CapeLayers.shaderOverlay(veyra$shaded, player, overlay));
         RenderType glow = veyra$glow;
         veyra$glow = null;
         if (glow != null) original.call(model, pose, buffers.getBuffer(glow), veyra$FULL_BRIGHT, overlay);

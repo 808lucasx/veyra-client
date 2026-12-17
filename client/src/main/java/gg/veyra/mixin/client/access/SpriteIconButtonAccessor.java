@@ -17,7 +17,7 @@ import net.minecraft.client.gui.components.WidgetSprites;
 public interface SpriteIconButtonAccessor {
     //? if >= 26.4 {
     /*@Accessor("sprite")
-    ScaledWidgetSprites veyra$scaledSprite();
+    ScaledWidgetSprites veyra$sprite();
     *///?} elif >= 1.21.9 {
     @Accessor("sprite")
     WidgetSprites veyra$sprite();
@@ -26,6 +26,7 @@ public interface SpriteIconButtonAccessor {
     ResourceLocation veyra$sprite();
     *///?}
 
+    // 26.4 keeps the sprite size in ScaledWidgetSprites
     //? if < 26.4 {
     @Accessor("spriteWidth")
     int veyra$spriteWidth();

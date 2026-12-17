@@ -59,6 +59,7 @@ import gg.veyra.client.events.eventStreak
 import gg.veyra.client.events.statusAt
 import gg.veyra.client.gui.SocialSuccessColor
 import gg.veyra.client.gui.lobbyshell.LobbyLayout
+import gg.veyra.client.gui.lobbyshell.LobbyPage
 import gg.veyra.client.gui.lobbyshell.LocalRootSize
 import gg.veyra.client.gui.lobbyshell.card
 import gg.veyra.client.gui.lobbyshell.popup
@@ -106,7 +107,7 @@ private class RevealTimeline(days: Int) {
 }
 
 @Composable
-internal fun BoxScope.ClaimReveal(event: PlayerEvent, slot: EventSlot, theme: EventTheme, onBrowse: (() -> Unit)?, onClose: () -> Unit) {
+internal fun BoxScope.ClaimReveal(event: PlayerEvent, slot: EventSlot, theme: EventTheme, page: LobbyPage, onBrowse: (() -> Unit)?, onClose: () -> Unit) {
     val opened = remember(event.id, slot.slot) { Instant.now() }
     val total = event.slots.size
     val claimed = event.slots.count { it.statusAt(opened) == SlotStatus.Claimed }
@@ -137,6 +138,8 @@ internal fun BoxScope.ClaimReveal(event: PlayerEvent, slot: EventSlot, theme: Ev
         }
     }
     EscapeCloses(close)
+    val openedOn = remember(event.id, slot.slot) { page }
+    LaunchedEffect(page) { if (page != openedOn) close() }
 
     val fade: () -> Float = { exit.value * eased(clock.value, 0, OPEN_MILLIS) }
     val root = LocalRootSize.current

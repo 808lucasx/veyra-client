@@ -67,7 +67,6 @@ import gg.veyra.client.gui.preview.PlayerPreviewSource
 import gg.veyra.client.gui.preview.PreviewLights
 import gg.veyra.client.gui.preview.PreviewRotation
 import gg.veyra.client.gui.preview.PreviewTryOn
-import gg.veyra.client.gui.wardrobe.BACK_VIEW_TYPES
 import gg.veyra.client.gui.wardrobe.CapesPage
 import gg.veyra.client.gui.wardrobe.CosmeticUiItem
 import gg.veyra.client.gui.wardrobe.CosmeticsLoadingScreen
@@ -86,6 +85,7 @@ import gg.veyra.client.gui.wardrobe.rememberSkinPreview
 import gg.veyra.client.gui.wardrobe.rememberTryInfo
 import gg.veyra.client.gui.wardrobe.rememberTryOn
 import gg.veyra.client.gui.wardrobe.selectAuraColor
+import gg.veyra.client.gui.wardrobe.rememberShowsBack
 import gg.veyra.client.gui.wardrobe.selectedVariantId
 import gg.veyra.client.gui.wardrobe.unequip
 import gg.veyra.client.lobby.LobbyScene
@@ -349,7 +349,7 @@ private fun WardrobeContent(online: Boolean, onBack: () -> Unit, onMarketplace: 
         )
     }
 
-    val facesBack = pickerType in BACK_VIEW_TYPES
+    val facesBack = rememberShowsBack(pickerType, triedItem?.takeIf { it.type == pickerType }?.let { it.artId(selectedVariantId(it, variantPicks)) })
     LaunchedEffect(rotation) {
         snapshotFlow { rotation.yaw }.collect { LobbyWardrobe.turn = it - FACING_CAMERA }
     }

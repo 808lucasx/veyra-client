@@ -3,6 +3,7 @@ package gg.veyra.client.cosmetics.signals
 import org.polyfrost.oneconfig.api.event.v1.eventHandler
 import org.polyfrost.oneconfig.api.event.v1.events.TickEvent
 import gg.veyra.client.cosmetics.access.PlayerEmotesAccess
+import gg.veyra.client.lunar.LunarPose
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.cos
@@ -14,6 +15,8 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.BlockPos
 import net.minecraft.resources.ResourceKey
+import net.minecraft.tags.FluidTags
+import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
@@ -32,7 +35,8 @@ import gg.veyra.client.gui.preview.PreviewTryOn
 *///?}
 
 //? if = 1.8.9 {
-/*import net.minecraft.client.Minecraft
+/*import net.minecraft.block.material.Material
+import net.minecraft.client.Minecraft
 import net.minecraft.client.world.ClientWorld
 import net.minecraft.entity.living.LivingEntity
 import net.minecraft.entity.living.player.PlayerEntity
@@ -97,6 +101,7 @@ object PlayerSignals {
     private const val DAY_TICKS = 24000L
     private const val NEUTRAL_TIME_OF_DAY = 0.25f
     private const val NEUTRAL_TEMPERATURE = 0.8f
+    private const val MAX_DEPTH = 16
     private const val PRUNE_MILLIS = 10_000L
     private const val STALE_MILLIS = 60_000L
 
@@ -265,6 +270,11 @@ object PlayerSignals {
         record.set(IS_SPRINTING, player.isSprinting)
         record.set(IS_SWIMMING, player.isSwimming)
         record.set(IS_IN_WATER, inWater)
+        record.armor = (if (player.getItemBySlot(EquipmentSlot.HEAD).isEmpty) 0 else LunarPose.HELMET) or
+            (if (player.getItemBySlot(EquipmentSlot.CHEST).isEmpty) 0 else LunarPose.CHESTPLATE) or
+            (if (player.getItemBySlot(EquipmentSlot.LEGS).isEmpty) 0 else LunarPose.LEGGINGS) or
+            (if (player.getItemBySlot(EquipmentSlot.FEET).isEmpty) 0 else LunarPose.BOOTS)
+        surface(record, player, level, inWater)
         if (record.environmentDue(feet.x, feet.y, feet.z, player.tickCount)) {
             val head = BlockPos.containing(player.x, player.boundingBox.maxY, player.z)
             val biome = level.getBiome(feet)
@@ -282,6 +292,22 @@ object PlayerSignals {
         val airborne = !onGround && !inWater && !riding && !player.isInLava && !player.onClimbable()
         val localFlying = if (player === Minecraft.getInstance().player) player.abilities.flying else null
         finish(record, elapsed, onGround, airborne, localFlying, player.isFallFlying, riding)
+    }
+
+    private fun surface(record: PlayerSignalRecord, player: Player, level: ClientLevel, inWater: Boolean) {
+        record.surfaceDistance = 0f
+        record.surfaceBlocked = false
+        if (!inWater) return
+        val pos = BlockPos.MutableBlockPos(player.blockX, player.blockY, player.blockZ)
+        var top = player.y
+        for (step in 0 until MAX_DEPTH) {
+            val fluid = level.getFluidState(pos)
+            if (!fluid.`is`(FluidTags.WATER)) break
+            top = pos.y + fluid.getHeight(level, pos).toDouble()
+            pos.move(0, 1, 0)
+        }
+        record.surfaceDistance = (top - player.eyeY).toFloat().coerceAtLeast(0f)
+        record.surfaceBlocked = !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty
     }
 
     private fun dimension(level: ClientLevel): Int = when (level.dimension()) {
@@ -326,6 +352,7 @@ object PlayerSignals {
     }
     //?} else {
     /*private const val SNOW_TEMPERATURE = 0.15f
+    private const val WATER_HEIGHT = 8.0 / 9.0
     private val OCEAN_BIOME_IDS = intArrayOf(0, 10, 24)
 
     @JvmStatic
@@ -372,6 +399,11 @@ object PlayerSignals {
         record.set(IS_SPRINTING, player.isSprinting)
         record.set(IS_SWIMMING, inWater && !onGround)
         record.set(IS_IN_WATER, inWater)
+        record.armor = (if (player.getArmor(3) == null) 0 else LunarPose.HELMET) or
+            (if (player.getArmor(2) == null) 0 else LunarPose.CHESTPLATE) or
+            (if (player.getArmor(1) == null) 0 else LunarPose.LEGGINGS) or
+            (if (player.getArmor(0) == null) 0 else LunarPose.BOOTS)
+        surface(record, player, world, inWater)
         val feetX = Math.floor(player.x).toInt()
         val feetY = Math.floor(player.y).toInt()
         val feetZ = Math.floor(player.z).toInt()
@@ -393,6 +425,21 @@ object PlayerSignals {
         val airborne = !onGround && !inWater && !riding && !player.isInLava && !player.isClimbing
         val localFlying = if (player === Minecraft.getInstance().player) player.abilities.flying else null
         finish(record, elapsed, onGround, airborne, localFlying, false, riding)
+    }
+
+    private fun surface(record: PlayerSignalRecord, player: PlayerEntity, world: ClientWorld, inWater: Boolean) {
+        record.surfaceDistance = 0f
+        record.surfaceBlocked = false
+        if (!inWater) return
+        var pos = BlockPos(player)
+        var top = player.y
+        for (step in 0 until MAX_DEPTH) {
+            if (world.getBlockState(pos).block.material !== Material.WATER) break
+            top = pos.y + WATER_HEIGHT
+            pos = pos.up()
+        }
+        record.surfaceDistance = (top - player.y - player.eyeHeight).toFloat().coerceAtLeast(0f)
+        record.surfaceBlocked = world.getBlockState(pos).block.material.isSolid
     }
 
     private fun dimension(id: Int): Int = when (id) {

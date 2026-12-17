@@ -9,6 +9,7 @@ import org.polyfrost.plusrenderer.Renderer
 import gg.veyra.VeyraConstants
 import gg.veyra.client.cosmetics.CapeTimeline
 import gg.veyra.client.lunar.LunarPose
+import gg.veyra.client.lunar.LunarRig
 import gg.veyra.client.CosmeticMotion
 import gg.veyra.client.CosmeticPhysics
 import gg.veyra.client.VeyraCosmeticsConfig
@@ -59,11 +60,12 @@ class CosmeticScene private constructor(
     private val imageHeight: Int,
     private val scale: Float,
     private val mesh: CosmeticMesh? = null,
-    private val lunar: LunarPose? = null,
+    internal val lunar: LunarPose? = null,
+    timeline: CapeTimeline? = null,
 ) {
     /** [mesh] is the OBJ model to draw in place of [geometry], if the bundle has one. */
-    internal constructor(geometry: String, slot: BodySlot, anchor: String?, imageWidth: Int, imageHeight: Int, scale: Float, mesh: CosmeticMesh? = null, lunar: LunarPose? = null) :
-        this(geometry, null, null, slot, anchor, imageWidth, imageHeight, scale, mesh, lunar)
+    internal constructor(geometry: String, slot: BodySlot, anchor: String?, imageWidth: Int, imageHeight: Int, scale: Float, mesh: CosmeticMesh? = null, lunar: LunarPose? = null, timeline: CapeTimeline? = null) :
+        this(geometry, null, null, slot, anchor, imageWidth, imageHeight, scale, mesh, lunar, timeline)
 
     internal constructor(parsed: CosmeticBundles.Parsed, slot: BodySlot, scale: Float) :
         this(null, parsed.asset, parsed.meta, slot, null, 0, 0, scale, parsed.mesh)
@@ -76,7 +78,9 @@ class CosmeticScene private constructor(
     private val partIds: IntArray
     private val queryIds: IntArray
     private val queryCount: Int
-    private val poseIds: IntArray?
+    /** Where a Lunar cosmetic's pose and the wearer's armour are in an input row. */
+    private val poseOffset: Int
+    private val armorOffset: Int
     private val sections = IntArray(Renderer.SECTION_INTS)
     private val inputStride: Int
     private val signalsOffset: Int
@@ -84,7 +88,7 @@ class CosmeticScene private constructor(
     private val detailOffset: Int
     private val rootOffset: Int
     private val playOffset: Int
-    private val skin: CosmeticSkin
+    internal val skin: CosmeticSkin
     private val outputStride: Int
     private val colorwayAt: Int
     private val probe: FloatArray
@@ -195,18 +199,30 @@ class CosmeticScene private constructor(
         CosmeticMotion.FULL -> sceneTime(CosmeticWearers.clock)
     }
 
-    internal var textureTimeline: CapeTimeline? = null
+    internal var textureTimeline: CapeTimeline? = timeline
 
     /** Whether its pose or texture changes over time. */
     val isAnimated: Boolean get() = hasAnimation || hasSheet || textureTimeline != null
 
+    val hasParticles: Boolean get() = hasEffects || lunar?.particles != null
+
     init {
         try {
-            load(renderer)
-            partIds = IntArray(PARTS.size) { renderer.partId(PARTS[it]) }
-            queryIds = (if (lunar != null) LUNAR_QUERIES else if (asset == null) QUERIES + MOTION_QUERIES else QUERIES).let { names -> IntArray(names.size) { renderer.queryId(names[it]) } }
-            poseIds = lunar?.bind(renderer)
-            queryCount = maxOf(queryIds.maxOrNull() ?: -1, poseIds?.maxOrNull() ?: -1) + 1
+            val rig = lunar?.let { shape(it, timeline?.frames ?: 1) }
+            if (rig == null) {
+                load(renderer)
+                partIds = IntArray(PARTS.size) { renderer.partId(PARTS[it]) }
+                queryIds = (if (asset == null) QUERIES + MOTION_QUERIES else QUERIES).let { names -> IntArray(names.size) { renderer.queryId(names[it]) } }
+                queryCount = (queryIds.maxOrNull() ?: -1) + 1
+                poseOffset = -1
+                armorOffset = -1
+            } else {
+                partIds = IntArray(PARTS.size) { it }
+                queryIds = IntArray(LUNAR_QUERIES.size) { it }
+                armorOffset = PART_COUNT * 12 + LUNAR_QUERIES.size
+                poseOffset = armorOffset + 1
+                queryCount = LUNAR_QUERIES.size + 1 + lunar.poseFloats()
+            }
             colorways = namesOf(meta, "palette", "colorways")
             hasEffects = asset != null && renderer.hasEffects()
             sections[Renderer.SECTION_PARTS] = PART_COUNT
@@ -222,8 +238,8 @@ class CosmeticScene private constructor(
             detailOffset = layout[Renderer.INPUT_DETAIL_AT]
             rootOffset = layout[Renderer.INPUT_ROOT_AT]
             playOffset = if (hasEffects) layout[Renderer.INPUT_PLAY_AT] else -1
-            isEmpty = renderer.buildSkin() == 0
-            skin = CosmeticSkin(
+            isEmpty = if (rig != null) rig.faces == 0 else renderer.buildSkin() == 0
+            skin = if (rig != null) lunarSkin(rig) else CosmeticSkin(
                 renderer.skinPositions(),
                 renderer.skinNormals(),
                 renderer.skinUvs(),
@@ -232,15 +248,15 @@ class CosmeticScene private constructor(
                 renderer.skinRuns(),
                 renderer.skinBoneCount(),
             ).let { mesh?.skin(it) ?: it }
-            if (slot == BodySlot.Boots) fitOverPants(skin)
+            if (slot == BodySlot.Boots && rig == null) fitOverPants(skin)
             val output = IntArray(Renderer.LAYOUT_INTS)
-            renderer.outputLayout(sections, output)
-            outputStride = output[Renderer.LAYOUT_STRIDE]
+            if (rig == null) renderer.outputLayout(sections, output)
+            outputStride = if (rig != null) skin.boneCount * 12 + skin.runs.size / 4 else output[Renderer.LAYOUT_STRIDE]
             colorwayAt = if (output[Renderer.LAYOUT_COLORWAY] > 0) output[Renderer.LAYOUT_COLORWAY_AT] else -1
             probe = FloatArray(max(outputStride, skin.boneCount * 12 + skin.runs.size / 4))
             input = FloatArray(inputStride * INITIAL_ROWS)
             out = FloatArray(outputStride * INITIAL_ROWS)
-            hasSheet = asset == null && !isEmpty && sheetOffsetAt(SECOND_SHEET_FRAME_SECONDS) != 0f
+            hasSheet = asset == null && rig == null && !isEmpty && sheetOffsetAt(SECOND_SHEET_FRAME_SECONDS) != 0f
             sounds = EffectMedia.sounds(asset, meta)
             if (sounds.isNotEmpty()) soundCleanable = EffectMedia.CLEANER.register(this, EffectMedia.releaser(sounds))
             vanillaEmitters = EffectMedia.vanilla(meta)
@@ -259,7 +275,8 @@ class CosmeticScene private constructor(
                     (CosmeticBundles.array(meta, "controllers")?.size() ?: 0) > 0
             }
             if (lunar != null) {
-                animate(lunar.animation, lunar.duration)
+                hasAnimation = lunar.animated
+                animationSeconds = lunar.duration
                 readsMotion = true
             } else renderer.play(SLOT, sceneTime(CosmeticClock.seconds()))
         } catch (ex: RuntimeException) {
@@ -267,6 +284,24 @@ class CosmeticScene private constructor(
             throw ex
         }
     }
+
+    private fun shape(lunar: LunarPose, frames: Int): LunarRig =
+        if (lunar.isMesh) {
+            requireNotNull(mesh) { "the bundle has no model" }.run { lunar.shape(partPositions(), partNormals(), partUvs(frames), LUNAR_QUERIES) }
+        } else {
+            lunar.shape(geometry.orEmpty(), frames, imageWidth, imageHeight, LUNAR_QUERIES)
+        }
+
+    private fun lunarSkin(rig: LunarRig): CosmeticSkin {
+        val own = rig.faces - rig.skinFaces
+        val runs = if (rig.skinFaces == 0) intArrayOf(SLOT, 0, own, 0) else intArrayOf(SLOT, 0, own, 0, SLOT, own, rig.skinFaces, 0)
+        val glow = ByteArray(rig.faces * 4)
+        if (lunar?.emissive == true) glow.fill(FULL_GLOW)
+        return CosmeticSkin(rig.positions, rig.normals, rig.uvs, glow, rig.vertexBones, runs, rig.boneCount())
+    }
+
+    /** Whether the faces of [WEARER_SKIN_RUN] are drawn with the wearer's skin. */
+    internal val wearsSkin: Boolean get() = lunar != null && skin.runs.size > 4
 
     /** Plays the bundle's animation file from when it loads, shared by every wearer. Throws [IllegalArgumentException] if it doesn't parse. */
     fun animate(json: String, seconds: Float) {
@@ -281,12 +316,37 @@ class CosmeticScene private constructor(
 
     /** The cosmetic's vertices off the player, [seconds] into its animation, in a render layer's space. */
     fun restPositions(seconds: Float): FloatArray {
+        if (lunar != null) return lunarRest(lunar, seconds)
         if (mesh != null) return mesh.restPositions
         val rest = rest ?: restRenderer()
         rest.clearGameParts()
         rest.pose(seconds)
         rest.buildMesh(Renderer.JAVA_MODEL_SPACE)
         return rest.meshPositions()
+    }
+
+    private fun lunarRest(lunar: LunarPose, seconds: Float): FloatArray {
+        val row = FloatArray(inputStride)
+        for (part in 0 until PART_COUNT) {
+            val at = part * 12
+            row[at + 3] = REST_X[part]
+            row[at + 4] = REST_Y[part]
+            row.fill(1f, at + 9, at + 12)
+        }
+        lunar.forget(REST_WEARER)
+        // the first sample starts its clips
+        lunar.sample(REST_WEARER, 0.0, true, row, PART_COUNT * 12, poseOffset, false)
+        if (seconds > 0f) lunar.sample(REST_WEARER, seconds.toDouble(), true, row, PART_COUNT * 12, poseOffset, false)
+        val bones = FloatArray(skin.boneCount * 12)
+        lunar.matrices(row, 0, PART_COUNT, poseOffset, 0, scale, bones, 0)
+        val from = skin.positions
+        val positions = FloatArray(from.size)
+        for (i in from.indices) {
+            val vertex = i - i % 3
+            val b = skin.bones[i / 3] * 12 + i % 3 * 4
+            positions[i] = bones[b] * from[vertex] + bones[b + 1] * from[vertex + 1] + bones[b + 2] * from[vertex + 2] + bones[b + 3]
+        }
+        return positions
     }
 
     /** Separate batches let two wearers of the same pet move independently. */
@@ -312,20 +372,21 @@ class CosmeticScene private constructor(
     internal fun forSlot(slot: BodySlot): CosmeticScene {
         definition?.let { return it.forSlot(slot) }
         val source = geometry
-        if (asset != null || source == null) return this
+        // a Lunar definition says itself where it goes
+        if (asset != null || source == null || lunar != null) return this
         val body = bodySlotName(slot)
         if (body == bodySlot) return this
         synchronized(slotScenes) {
             slotScenes[body]?.let { return it }
             val scene = try {
-                CosmeticScene(source, null, null, slot, anchorName.ifEmpty { null }, imageWidth, imageHeight, scale, mesh, lunar)
+                CosmeticScene(source, null, null, slot, anchorName.ifEmpty { null }, imageWidth, imageHeight, scale, mesh)
             } catch (ex: RuntimeException) {
                 LOGGER.warn("Could not attach a cosmetic to the {} slot", body, ex)
                 return this
             }
             scene.definition = this
             scene.textureTimeline = textureTimeline
-            if (lunar == null) animationJson?.let {
+            animationJson?.let {
                 try {
                     scene.animate(it, animationSeconds)
                     walking?.animationJson?.let { walk -> scene.loadWalk(walk, walkingThreshold) }
@@ -360,7 +421,7 @@ class CosmeticScene private constructor(
         }
         feedQueries(context, base + PART_COUNT * 12)
         if (readsMotion) feedMotion(model, context, base + PART_COUNT * 12)
-        if (lunar != null) feedLunar(wearer, base, context.ageInTicks, false)
+        if (lunar != null) feedLunar(wearer, base, context.ageInTicks, context.signals, context.slim, 0)
         context.signals.copyInto(input, base + signalsOffset)
         input[base + eventsOffset] = events.toFloat()
         input[base + detailOffset] = Renderer.DETAIL_FULL.toFloat()
@@ -524,6 +585,7 @@ class CosmeticScene private constructor(
         events: Int,
         ageInTicks: Float,
         root: FloatArray,
+        slim: Boolean,
     ): Int {
         if (isEmpty || failed) return -1
         val row = nextRow()
@@ -535,7 +597,7 @@ class CosmeticScene private constructor(
         query(queries, LIFE_TIME, ageInTicks / BedrockConstants.TICKS_PER_SECOND)
         query(queries, DELTA_TIME, 1f / BedrockConstants.TICKS_PER_SECOND)
         for (i in 0 until PlayerSignals.QUERY_COUNT) query(queries, FIRST_SIGNAL + i, signals.query(i))
-        if (lunar != null) feedLunar(wearer, base, ageInTicks, true)
+        if (lunar != null) feedLunar(wearer, base, ageInTicks, signals, slim, if (right) LunarPose.ONLY_RIGHT_ARM else LunarPose.ONLY_LEFT_ARM)
         signals.copyInto(input, base + signalsOffset)
         input[base + eventsOffset] = events.toFloat()
         input[base + detailOffset] = Renderer.DETAIL_FULL.toFloat()
@@ -674,6 +736,7 @@ class CosmeticScene private constructor(
         lightCoords: Int,
         overlayCoords: Int,
         color: Int,
+        only: Int = ALL_RUNS,
     ) {
         if (row < 0 || frame != batchFrame || row >= rows) return
         if (row >= computed) compute()
@@ -691,6 +754,7 @@ class CosmeticScene private constructor(
         var current = -1
         var b = 0
         for (run in 0 until runs.size / 4) {
+            if (only != ALL_RUNS && only != run) continue
             val vOffset = out[offsets + run]
             val start = runs[run * 4 + 1] * 4
             val end = start + runs[run * 4 + 2] * 4
@@ -737,6 +801,8 @@ class CosmeticScene private constructor(
         previews.remove(wearer)
         previewFired.remove(wearer)
         previewOverrides.remove(wearer)
+        lunar?.forget(wearer)
+        lunar?.forget(wearer xor Long.MIN_VALUE)
         try {
             renderer.forgetWearer(wearer)
         } catch (closed: IllegalStateException) {
@@ -751,6 +817,9 @@ class CosmeticScene private constructor(
             LOGGER.debug("Skipped breaking the rings of a freed cosmetic", closed)
         }
     }
+
+    /** See [particleQuadUv]. */
+    internal fun particleUv(): FloatArray? = particleQuadUv(skin.normals, skin.uvs)
 
     /** Frees the scene early. Only for one that was never handed out. */
     fun close() {
@@ -783,11 +852,11 @@ class CosmeticScene private constructor(
                 var end = start + 1
                 while (end < rows && sameBatch(start, end, preview, hand) && echoRows[end] == echo) end++
                 syncPhysics(preview || hand)
-                frameRows(start, end)
+                if (lunar != null) poseRows(lunar, start, end) else frameRows(start, end)
                 // Keep the native motion settings for reduced or disabled animation.
                 // Only replace the UV offsets, so skeletal animation keeps real time.
                 val timeline = textureTimeline
-                if (timeline != null && (auraEpoch != null || (hasSheet && motion == CosmeticMotion.FULL))) {
+                if (timeline != null && lunar == null && (auraEpoch != null || (hasSheet && motion == CosmeticMotion.FULL))) {
                     val offset = timeline.offsetAt(if (auraEpoch != null) auraTime() else CosmeticWearers.clock)
                     for (row in start until end) {
                         val at = row * outputStride + skin.boneCount * 12
@@ -831,6 +900,23 @@ class CosmeticScene private constructor(
             sceneTime(CosmeticWearers.clock), scratchIds, count, sections, scratchInput, Renderer.JAVA_MODEL_SPACE, scratchOut,
         )
         System.arraycopy(scratchOut, 0, out, first * outputStride, count * outputStride)
+    }
+
+    private fun poseRows(lunar: LunarPose, first: Int, end: Int) {
+        val offset = textureTimeline?.offsetAt(
+            when {
+                auraEpoch != null -> auraTime()
+                motion == CosmeticMotion.OFF -> 0.0
+                motion == CosmeticMotion.REDUCED -> CosmeticWearers.clock * 0.5
+                else -> CosmeticWearers.clock
+            },
+        ) ?: 0f
+        for (row in first until end) {
+            val base = row * inputStride
+            val at = row * outputStride
+            lunar.matrices(input, base, PART_COUNT, base + poseOffset, input[base + armorOffset].toInt(), scale, out, at)
+            out[at + skin.boneCount * 12] = offset
+        }
     }
 
     private fun readColorways(first: Int, end: Int) {
@@ -900,6 +986,7 @@ class CosmeticScene private constructor(
     }
 
     private fun syncOverrides(wearer: Long, mask: Int) {
+        if (lunar != null) return
         val last = previewOverrides[wearer] ?: 0
         if (last == mask) return
         try {
@@ -1067,8 +1154,6 @@ class CosmeticScene private constructor(
     private fun load(target: Renderer) {
         if (asset != null) {
             target.loadAsset(SLOT, asset)
-        } else if (slot == BodySlot.Shoulder && lunar != null && geometry != null) {
-            LunarPose.loadShoulder(target, SLOT, geometry, imageWidth, imageHeight)
         } else {
             target.loadCosmetic(SLOT, geometry.orEmpty(), bodySlot, anchorName, imageWidth, imageHeight)
         }
@@ -1118,10 +1203,11 @@ class CosmeticScene private constructor(
         return probe[skin.boneCount * 12]
     }
 
-    private fun feedLunar(wearer: CosmeticWearers.Wearer, base: Int, age: Float, arm: Boolean) {
-        if (lunar == null || poseIds == null) return
+    /** [arm] is the bit of the only arm to draw in first person, or 0. */
+    private fun feedLunar(wearer: CosmeticWearers.Wearer, base: Int, age: Float, signals: PlayerSignalRecord, slim: Boolean, arm: Int) {
+        if (lunar == null) return
         val at = base + PART_COUNT * 12
-        val seconds = if (wearer.preview || lunar.geometry != null) CosmeticWearers.clock else age.toDouble() / BedrockConstants.TICKS_PER_SECOND
+        val seconds = if (wearer.preview) CosmeticWearers.clock else age.toDouble() / BedrockConstants.TICKS_PER_SECOND
         val now = if (auraEpoch != null) auraTime() else when (VeyraCosmeticsConfig.cosmeticMotion) {
             CosmeticMotion.OFF -> 0.0
             CosmeticMotion.REDUCED -> seconds * 0.5
@@ -1136,9 +1222,16 @@ class CosmeticScene private constructor(
                 query(at, FIRST_MOTION + 9 + 3 * i + axis, rotation)
             }
         }
-        query(at, FIRST_MOTION + 21, if (arm) 1f else 0f)
-        val id = if (arm) wearer.id xor Long.MIN_VALUE else wearer.id
-        lunar.write(id, now, wearer.preview, LUNAR_QUERIES, queryIds, poseIds, input, at, auraEpoch != null)
+        val first = FIRST_MOTION + MOTION_QUERIES.size + LIMBS.size * 3
+        query(at, first, if (arm != 0) 1f else 0f)
+        query(at, first + 1, if (slim) 1f else 0f)
+        query(at, first + 2, signals.surfaceDistance)
+        query(at, first + 3, if (signals.surfaceBlocked) 1f else 0f)
+        query(at, first + 4, if (signals.armor and LunarPose.CHESTPLATE != 0) 1f else 0f)
+        query(at, first + 5, if (signals.armor and LunarPose.HELMET != 0) 1f else 0f)
+        input[base + armorOffset] = (signals.armor or arm).toFloat()
+        val id = if (arm != 0) wearer.id xor Long.MIN_VALUE else wearer.id
+        lunar.sample(id, now, wearer.preview, input, at, base + poseOffset, auraEpoch != null)
     }
 
     private fun feedQueries(context: PlayerRenderContext, base: Int) {
@@ -1278,8 +1371,11 @@ class CosmeticScene private constructor(
             val axis = legAxis(leg)
             val dx = positions[i * 3] - axis
             val dz = positions[i * 3 + 2]
-            positions[i * 3] = axis + pushOut(dx, walls[if (dx < 0f) leg else leg + 1])
-            positions[i * 3 + 2] = pushOut(dz, walls[if (dz < 0f) leg + 2 else leg + 3])
+            val z = pushOut(dz, walls[if (dz < 0f) leg + 2 else leg + 3])
+            val inner = (dx < 0f) == (leg == 4)
+            val tuck = if (inner) (max(0f, LEG_Y - positions[i * 3 + 1]) + abs(z)) * LEG_SPLAY else 0f
+            positions[i * 3] = axis + pushOut(dx, walls[if (dx < 0f) leg else leg + 1] + tuck)
+            positions[i * 3 + 2] = z
         }
     }
 
@@ -1308,12 +1404,14 @@ class CosmeticScene private constructor(
         const val SLOT = 0
         const val INITIAL_ROWS = 4
         const val NO_CLIP = -1
+        const val FULL_GLOW: Byte = 15
+        const val REST_WEARER = Long.MIN_VALUE + 1
         const val BEDROCK_CLIP_PREFIX = "animation."
         const val MAX_PLAYS = 64
         const val HELD_INTS = 3
         const val HELD_FLOATS = 5
-        // plusrenderer steps a sheet every 0.2 s, so this is mid second frame
-        const val SECOND_SHEET_FRAME_SECONDS = 0.3f
+        // plusrenderer steps a sheet every 0.1 s, so this is mid second frame
+        const val SECOND_SHEET_FRAME_SECONDS = 0.15f
         const val ARM_X = 5f
         const val ARM_Y = 2f
         const val LEG_X = 1.9f
@@ -1359,8 +1457,9 @@ class CosmeticScene private constructor(
         val LIMBS = intArrayOf(RIGHT_ARM, LEFT_ARM, RIGHT_LEG, LEFT_LEG)
         val LIMB_QUERIES = arrayOf("right_arm", "left_arm", "right_leg", "left_leg").flatMap { part ->
             listOf("${part}_x_rotation", "${part}_y_rotation", "${part}_z_rotation")
-        }.toTypedArray() + "is_first_person"
-        val LUNAR_QUERIES = QUERIES + MOTION_QUERIES + LIMB_QUERIES
+        }.toTypedArray()
+        val LUNAR_QUERIES = QUERIES + MOTION_QUERIES + LIMB_QUERIES +
+            arrayOf("is_first_person", "is_slim_model", "distance_from_surface", "surface_blocked", "body_slot_equipped", "head_slot_equipped")
         val FIRST_MOTION = QUERIES.size
 
         init {
@@ -1371,6 +1470,11 @@ class CosmeticScene private constructor(
         }
     }
 }
+
+/** For [CosmeticScene.emit]: every run, or only the one with the wearer's skin on it. */
+internal const val ALL_RUNS = -1
+internal const val COSMETIC_RUN = 0
+internal const val WEARER_SKIN_RUN = 1
 
 internal object CosmeticRows {
     fun same(input: FloatArray, first: Int, second: Int, stride: Int, eventsAt: Int, detailAt: Int): Boolean {
@@ -1393,6 +1497,12 @@ internal object CosmeticRows {
     private const val ROOT_SHIFT_TOLERANCE = 1e-3f
 }
 
+// vanilla rolls and yaws each leg by this many radians, opening a wedge between boots that only meet at the center
+//? if > 1.8.9 {
+internal const val LEG_SPLAY = 0.005f
+//?} else
+//internal const val LEG_SPLAY = 0f
+
 private fun bodySlotName(slot: BodySlot): String = (if (slot == BodySlot.Tail) BodySlot.Backpack else slot).serializedName
 
 internal class CustomColors(val slots: IntArray, val rgb: IntArray) {
@@ -1414,6 +1524,31 @@ internal class CustomColors(val slots: IntArray, val rgb: IntArray) {
         }
     }
 }
+
+/**
+ * The first quad's texture area as `[u0, v0, u1, v1]`, or null when the quads face different ways, as a solid
+ * model's do. Particle auras are flat quads that all face one way, and one texture can hold several particles.
+ */
+internal fun particleQuadUv(normals: FloatArray, uvs: FloatArray): FloatArray? {
+    if (uvs.size < 8 || normals.size < 3) return null
+    val (x, y, z) = Triple(normals[0], normals[1], normals[2])
+    for (i in 3 until normals.size step 3) {
+        if (abs(x * normals[i] + y * normals[i + 1] + z * normals[i + 2]) < PARALLEL) return null
+    }
+    var u0 = 1f
+    var v0 = 1f
+    var u1 = 0f
+    var v1 = 0f
+    for (i in 0 until 4) {
+        u0 = min(u0, uvs[i * 2])
+        u1 = max(u1, uvs[i * 2])
+        v0 = min(v0, uvs[i * 2 + 1])
+        v1 = max(v1, uvs[i * 2 + 1])
+    }
+    return floatArrayOf(u0, v0, u1, v1)
+}
+
+private const val PARALLEL = 0.999f
 
 internal class CosmeticSkin(
     val positions: FloatArray,

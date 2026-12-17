@@ -22,6 +22,7 @@ import net.minecraft.resources.Identifier
 import org.apache.logging.log4j.LogManager
 import gg.veyra.VeyraConstants
 import gg.veyra.client.VeyraCosmeticsConfig
+import gg.veyra.client.cosmetics.render.CapeShader
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.cosmetics.assets.ArchiveLimits
 import gg.veyra.client.cosmetics.assets.AssetArchive
@@ -54,6 +55,7 @@ import gg.veyra.client.network.http.responses.CosmeticDefinition
 import gg.veyra.client.network.http.responses.CosmeticType
 import gg.veyra.client.utils.runSuspendCatching
 import gg.veyra.client.utils.HashManager
+import gg.veyra.client.utils.toPackedArgb
 import java.awt.image.BufferedImage
 import java.io.File
 import java.io.IOException
@@ -151,7 +153,7 @@ object CosmeticAssetCache {
         return isLoaded(definition) && isParsed(definition)
     }
 
-    fun isCapeAnimated(id: Int): Boolean = capes[id]?.isAnimated == true
+    fun isCapeAnimated(id: Int): Boolean = capes[id]?.let { it.isAnimated || it.shader != null } == true
 
     fun isEngineCape(id: Int): Boolean =
         //? if >= 1.21.1 || = 1.8.9 {
@@ -279,14 +281,16 @@ object CosmeticAssetCache {
 
     private const val CAPE_SHEET_EXTENSION = "sheet"
     private const val CAPE_TEXTURE = "cape.png"
+    private const val ORIGINAL_CAPE = "original/cape.png"
+    private const val CAPE_SHADER = "shader.txt"
     private const val MANIFEST = "manifest.json"
     private val CAPE_GLOW_SUFFIXES = listOf("_glow.png", ".glow.png", "_emissive.png", ".emissive.png")
     private val CAPE_HELPER_SUFFIXES = CAPE_GLOW_SUFFIXES + ".idx.png"
     private const val APPLE_DOUBLE_PREFIX = "._"
 
     private const val MIB = 1024L * 1024
-    private val CAPE_LIMITS = ArchiveLimits(maxDownloadBytes = 16 * MIB, maxExtractedBytes = 32 * MIB, maxEntries = 16)
-    private val MODEL_LIMITS = ArchiveLimits(maxDownloadBytes = 8 * MIB, maxExtractedBytes = 16 * MIB, maxEntries = 64)
+    private val CAPE_LIMITS = ArchiveLimits(maxDownloadBytes = 24 * MIB, maxExtractedBytes = 32 * MIB, maxEntries = 16)
+    private val MODEL_LIMITS = ArchiveLimits(maxDownloadBytes = 16 * MIB, maxExtractedBytes = 32 * MIB, maxEntries = 64)
     private val EMOTE_LIMITS = ArchiveLimits(maxDownloadBytes = 8 * MIB, maxExtractedBytes = 16 * MIB, maxEntries = 128)
     private val NAMEPLATE_LIMITS =
         ArchiveLimits(maxDownloadBytes = 2 * MIB, maxExtractedBytes = 8 * MIB, maxEntries = 128, maxEntryBytes = MIB)
@@ -780,6 +784,37 @@ object CosmeticAssetCache {
         return true
     }
 
+    /** Lunar's own texture, which a bundle can carry beside the resized one that older clients and the previews read. */
+    private fun loadOriginalCape(ticket: InstallTicket, dir: Path): Boolean {
+        val id = ticket.id
+        val stamp = generation
+        val png = dir.resolve(ORIGINAL_CAPE).toFile()
+        if (!png.isFile) return false
+        val image = runCatching { readCosmeticImage(png) }.getOrNull()
+        val timeline = image?.let { capeTimeline(listOf(File(png.path + ".mcmeta")).filter(File::isFile), png, it, id) }
+        val frameHeight = timeline?.frameHeight ?: image?.height ?: 0
+        if (image == null || image.width.toLong() * frameHeight > MAX_ORIGINAL_CAPE_PIXELS) {
+            LOGGER.warn("Ignoring original texture of cape {}", id)
+            return false
+        }
+        val translucent = hasPartialAlpha(image)
+        val named = png.resolveSibling(CAPE_SHADER).takeIf { it.isFile && it.length() < 64 }?.let { CapeShader.named(it.readText()) }
+        val samplers = named?.samplers?.map { runCatching { readCosmeticImage(png.resolveSibling("$it.png")) }.getOrNull() }?.let { images ->
+            images.filterNotNull().takeIf { it.size == images.size }
+        }
+        val shader = named?.takeIf { samplers != null }
+        installOnMain(stamp, ticket) {
+            //? if >= 1.21.1 || = 1.8.9 {
+            dropAttached(id)
+            //?}
+            capes.put(
+                id,
+                CachedCape(id, image, timeline?.frames ?: 1, isTranslucent = translucent, timeline = timeline, cropped = true, shader = shader, samplers = samplers.orEmpty()),
+            )?.release()
+        }
+        return true
+    }
+
     private fun loadCape(ticket: InstallTicket, dir: Path): Boolean {
         val id = ticket.id
         val stamp = generation
@@ -787,6 +822,7 @@ object CosmeticAssetCache {
             .filter { it.isFile && !it.name.startsWith(APPLE_DOUBLE_PREFIX) }
             .sortedBy { it.invariantSeparatorsPath }
             .toList()
+        if (loadOriginalCape(ticket, dir)) return true
         val png = capeTexture(files)
             ?: dir.resolve("asset.bin").toFile().takeIf { it.exists() }
             ?: return false
@@ -832,7 +868,7 @@ object CosmeticAssetCache {
             }
         }
 
-        val source = sheet?.takeIf { frames > 1 } ?: image
+        val source = sheet?.takeIf { frames > 1 }?.toPackedArgb() ?: image
         val glow = capeGlow(files, png, frameWidth, frameHeight, id)
         val translucent = hasPartialAlpha(source)
         installOnMain(stamp, ticket) {
@@ -1104,9 +1140,18 @@ object CosmeticAssetCache {
         val picked = if (definition.type == CosmeticType.Cape) capeTexture(pngs) else pngs.firstOrNull()
         return picked ?: dir.resolve("asset.bin").takeIf { it.isFile }
     }
+
+    /** The PNG a legacy bundle's scene is drawn with, picked as [AttachedCosmeticParser] picks it. */
+    fun wornTextureFile(id: Int): File? {
+        val definition = CosmeticCatalog.getCosmeticDefinition(id) ?: return null
+        val dir = baseDir.resolve(definition.cacheKey())
+        if (!dir.isDirectory) return null
+        return DiskAssetReader.findTexture(dir.toPath(), definition.variantKey)?.toFile()
+    }
 }
 
 private const val MAX_CAPE_FRAME_PIXELS = 1024L * 512
+private const val MAX_ORIGINAL_CAPE_PIXELS = 1716L * 1326
 
 internal fun capeFrameWithinBudget(frameWidth: Int, frameHeight: Int): Boolean =
     frameWidth.toLong() * frameHeight <= MAX_CAPE_FRAME_PIXELS

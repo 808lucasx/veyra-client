@@ -19,7 +19,8 @@ use entities::sea_orm_active_enums::{AssetKind, BodySlot, CosmeticType};
 use image::{ImageFormat, ImageReader};
 use schemars::JsonSchema;
 use sea_orm::{
-	ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Set,
+	ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect, Set,
+	TransactionTrait,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -33,6 +34,7 @@ use crate::{
 			collections::{StoreAssetError, store_asset},
 			cosmetics::{
 				CosmeticInfo,
+				grant::backfill_link_unlocks,
 				color_slots::{customizable_slots, store_slots},
 				cover::{
 					PREVIEW_CONTENT_TYPE, PREVIEW_EXTENSION, RenderError, Renders,
@@ -40,6 +42,7 @@ use crate::{
 				},
 				effect::{EffectSlotError, check_slots},
 				engine::{BundleAnalysis, BundleKind, CosmeticBundleError, check_upload},
+				grant::notify_given,
 				limits::{
 					BundleLimitError, BundleLimits, CREATE_BODY_LIMIT, MAX_COVER_BYTES,
 					check_download, prepare_bundle_off_thread,
@@ -54,6 +57,7 @@ use crate::{
 	},
 	paynow::{PayNowError, catalog},
 	store::{
+		ownership,
 		product_settings::Key,
 		storefront::push_regional_prices_or_warn,
 	},
@@ -670,6 +674,7 @@ async fn endpoint(
 		None => automatic_cover.or(renders.map(|(cover, _)| cover)),
 	};
 
+	let joins_existing_group = existing_group.is_some();
 	let group = match group_name {
 		Some(group_name) => {
 			let group = match existing_group {
@@ -713,12 +718,31 @@ async fn endpoint(
 		None => None,
 	};
 
+	let unlock_link = match &group {
+		Some(group) => Cosmetic::find()
+			.filter(cosmetic::Column::GroupId.eq(group.id))
+			.filter(cosmetic::Column::UnlockLink.is_not_null())
+			.one(&state.database)
+			.await?
+			.and_then(|sibling| sibling.unlock_link),
+		None => None,
+	};
+
 	let (store_product_id, price_value) = match sibling {
 		Some(sibling) => (sibling.store_product_id, sibling.base_price),
 		// No price: upload only, priced later or bundled.
 		None => (None, base_price),
 	};
 
+	let txn = state.database.begin().await?;
+	// Held until commit, so a checkout of this group either grants the new
+	// variant too or records grants that `fill_group` then sees.
+	if let Some(group) = &group {
+		CosmeticGroup::find_by_id(group.id)
+			.lock_exclusive()
+			.one(&txn)
+			.await?;
+	}
 	let model = cosmetic::ActiveModel {
 		asset_id: Set(Some(asset.id)),
 		cover_asset_id: Set(cover_asset_id),
@@ -735,16 +759,21 @@ async fn endpoint(
 		base_price: Set(price_value),
 		collection: Set(collection),
 		description: Set(description),
+		unlock_link: Set(unlock_link),
 		..Default::default()
 	}
-	.insert(&state.database)
+	.insert(&txn)
 	.await?;
+	let given = match &group {
+		Some(group) if joins_existing_group => ownership::fill_group(&txn, group.id).await?,
+		_ => HashMap::new(),
+	};
+	txn.commit().await?;
 
 	crate::api::v0::cosmetics::notify_catalog_updated(&state);
 	if model.group_id.is_some() {
 		sets_changed(&state).await;
 	}
-
 	// A failure here leaves a priced cosmetic with no product, which
 	// `provision-paynow` picks up on its next run.
 	let model = match (&model.store_product_id, price_value) {
@@ -794,6 +823,13 @@ async fn endpoint(
 		.await?;
 	}
 
+	// After the slots, so granted players can equip it right away.
+	if let Some(provider) = unlock_link
+		&& let Err(error) = backfill_link_unlocks(&state, provider).await
+	{
+		tracing::warn!("Unable to grant new variant to linked players: {error}");
+	}
+
 	let groups = match &group {
 		Some(group) => {
 			let group_slots = CosmeticGroupAllowedSlot::find()
@@ -828,6 +864,7 @@ async fn endpoint(
 	.await?;
 
 	crate::api::v0::cosmetics::notify_catalog_updated(&state);
+	notify_given(&state, &given).await;
 
 	Ok(Json(CreateResponse {
 		cosmetic: infos.remove(0),

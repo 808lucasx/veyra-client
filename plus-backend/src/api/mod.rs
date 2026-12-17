@@ -4,12 +4,17 @@ mod buyer;
 mod docs;
 mod eos;
 mod lockouts;
+mod mcp;
+mod oauth;
 mod rate_limit;
 mod settings;
 mod state;
+mod support;
 mod v0;
 mod v1;
 mod veyra_gate;
+
+pub(crate) use self::support::ENCRYPTED_COLUMNS as SUPPORT_ENCRYPTED_COLUMNS;
 
 use std::net::SocketAddr;
 
@@ -22,6 +27,7 @@ use aide::{
 };
 use axum::{
 	Extension,
+	extract::Request,
 	http::{HeaderName, Method, StatusCode, header},
 	response::{IntoResponse, Response},
 };
@@ -36,6 +42,7 @@ use crate::{
 		docs::{DocPage, DocVersion},
 		rate_limit::RateLimitState,
 		state::ApiState,
+		support::{SupportBridgeAck, SupportBridgeEvent},
 		v0::websocket::structs::{ClientBoundPacket, ServerBoundPacket},
 	},
 	commands::ServeArgs,
@@ -85,8 +92,8 @@ fn init_openapi_spec<'a>(
 			version.label()
 		))
 		.license(License {
-			name: "PolyForm Shield License 1.0.0".to_string(),
-			url: Some("https://polyformproject.org/licenses/shield/1.0.0/".to_string()),
+			name: "GNU Affero General Public License v3.0".to_string(),
+			url: Some("https://www.gnu.org/licenses/agpl-3.0.html".to_string()),
 			..Default::default()
 		})
 		.tos("https://polyfrost.org/legal/terms/")
@@ -145,6 +152,19 @@ pub(crate) async fn start(args: ServeArgs) {
 	v1::spawn_sync_sweeper(state.clone());
 	v1::party::spawn_invite_sweeper(state.clone());
 	v1::party::spawn_offline_sweep(state.clone());
+	support::spawn_queue_sweeper(state.clone());
+	support::spawn_upload_sweeper(state.clone());
+	support::spawn_support_sweepers(state.clone());
+	support::spawn_alert_watcher(state.clone());
+	support::spawn_feed_worker(state.clone());
+	support::spawn_kb_sync(state.clone());
+	support::spawn_release_checks(state.clone());
+	support::spawn_incident_worker(state.clone());
+	support::spawn_test_build_sender(state.clone());
+	support::spawn_outcome_asker(state.clone());
+	support::spawn_wait_estimator(state.clone());
+	support::spawn_issue_sync(state.clone());
+	oauth::spawn_sweeper(state.clone());
 
 	let mut openapi_v0 = OpenApi::default();
 	let v0 = v0::setup_router()
@@ -154,7 +174,15 @@ pub(crate) async fn start(args: ServeArgs) {
 
 	let mut openapi_v1 = OpenApi::default();
 	let v1 = ApiRouter::new()
-		.nest("/v1", v1::setup_router().await)
+		.nest(
+			"/v1",
+			v1::setup_router()
+				.await
+				.merge(support::router())
+				.merge(oauth::staff_router()),
+		)
+		.merge(support::public_router())
+		.merge(mcp::docs())
 		.with_state(state.clone())
 		.finish_api_with(&mut openapi_v1, |spec| init_openapi_spec(spec, docs::V1));
 
@@ -179,8 +207,25 @@ pub(crate) async fn start(args: ServeArgs) {
 		);
 	}
 
+	let components = openapi_v1.components.get_or_insert_default();
+	for (name, json_schema) in [
+		(SupportBridgeEvent::schema_name(), schema_for!(SupportBridgeEvent)),
+		(SupportBridgeAck::schema_name(), schema_for!(SupportBridgeAck)),
+	] {
+		components.schemas.insert(
+			name.into_owned(),
+			SchemaObject {
+				json_schema,
+				example: None,
+				external_docs: None,
+			},
+		);
+	}
+
+	let mcp = mcp::router(state.clone(), v1.clone(), &openapi_v1);
+
 	// Final router object
-	let mut app = v0.merge(v1);
+	let mut app = v0.merge(v1).merge(mcp);
 
 	// Add visual doc pages
 	for (version, openapi) in [(docs::V0, &openapi_v0), (docs::V1, &openapi_v1)] {
@@ -204,7 +249,14 @@ pub(crate) async fn start(args: ServeArgs) {
 			rate_limit::limit_by_address,
 		))
 		.layer(Extension(args.client_ip_source))
-		.layer(TraceLayer::new_for_http())
+		.layer(TraceLayer::new_for_http().make_span_with(|request: &Request| {
+			tracing::debug_span!(
+				"request",
+				method = %request.method(),
+				uri = %request.uri().path(),
+				version = ?request.version()
+			)
+		}))
 		.layer(CompressionLayer::new().quality(CompressionLevel::Precise(COMPRESSION_QUALITY)))
 		.layer(
 			CorsLayer::new()
@@ -220,6 +272,7 @@ pub(crate) async fn start(args: ServeArgs) {
 					header::AUTHORIZATION,
 					header::CONTENT_TYPE,
 					HeaderName::from_static(v0::groups::ACT_AS_HEADER),
+					HeaderName::from_static(support::CLIENT_HEADER),
 				])
 				.expose_headers([
 					header::CONTENT_DISPOSITION,

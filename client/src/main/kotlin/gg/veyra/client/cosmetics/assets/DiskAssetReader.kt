@@ -40,7 +40,7 @@ internal object DiskAssetReader {
 
     /** The bundle's texture (preferring one under `textures/`). */
     fun findTexture(root: Path, variant: String? = null): Path? {
-        val pngs = walk(root) { it.endsWith(".png") }
+        val pngs = walk(root) { it.endsWith(".png") && !it.startsWith(ParticleTextures.FOLDER) }
         if (pngs.isEmpty()) return null
         val suffix = variant?.lowercase()?.let { "_$it.png" }
         if (suffix != null) pngs.firstOrNull { it.relativePath.lowercase().endsWith(suffix) }?.let { return it.file }

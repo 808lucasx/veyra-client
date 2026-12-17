@@ -14,20 +14,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /*@Mixin(targets = "net.lostluma.dynamic_fps.impl.fabric.DynamicFPSMod", remap = false)
 *///?}
 public class MixinDynamicFPSMod {
-    //? if = 1.8.9 {
-    /*@Inject(method = "powerState", at = @At("HEAD"), remap = false, require = 0, expect = 0)
-    private static void veyra$trackAnimationsLegacy(CallbackInfoReturnable<Object> cir) {
-        DynamicFpsCompat.frame();
-    }
-    *///?}
-
+    //? if > 1.8.9 {
     @Inject(method = "checkForRender()Z", at = @At("HEAD"), remap = false, require = 0, expect = 0)
     private static void veyra$trackAnimations(CallbackInfoReturnable<Boolean> cir) {
         DynamicFpsCompat.frame();
     }
+    //?}
 
-    @Inject(method = "isDisabled", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 0)
-    private static void veyra$holdDuringAnimations(CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "checkForRender(J)Z", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 0)
+    private static void veyra$renderDuringAnimations(long timeSinceLastRender, CallbackInfoReturnable<Boolean> cir) {
         if (DynamicFpsCompat.holding()) cir.setReturnValue(true);
+    }
+
+    @Inject(method = "powerState", at = @At("HEAD"), cancellable = true, remap = false, require = 0, expect = 0)
+    private static void veyra$focusedDuringAnimations(CallbackInfoReturnable<Object> cir) {
+        //? if = 1.8.9 {
+        /*DynamicFpsCompat.frame();
+        *///?}
+        Object held = DynamicFpsCompat.heldState();
+        if (held != null) cir.setReturnValue(held);
     }
 }

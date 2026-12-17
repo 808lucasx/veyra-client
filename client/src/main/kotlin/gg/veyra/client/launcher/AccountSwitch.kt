@@ -1,10 +1,16 @@
 package gg.veyra.client.launcher
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 //? if > 1.8.9 {
 import com.mojang.authlib.minecraft.UserApiService
 //? if >= 26.3 {
 import com.mojang.authlib.services.FriendsService
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService
+//? if >= 26.4
+//import net.minecraft.SharedConstants
 import com.mojang.authlib.services.ProfileResult
 //?} else {
 /*import com.mojang.authlib.yggdrasil.ProfileResult
@@ -53,6 +59,9 @@ private typealias AuthService = MinecraftServicesDiscoveryService
 
 object AccountSwitch {
     private val LOGGER = LogManager.getLogger("Veyra/Accounts")
+
+    var revision by mutableIntStateOf(0)
+        private set
 
     fun apply(account: LauncherAccountStore.StoredAccount): Boolean = runCatching {
         val newId = LauncherAccountStore.parseUuid(account.id) ?: error("bad account id ${account.id}")
@@ -115,6 +124,7 @@ object AccountSwitch {
             VeyraClient.refresh()
         }
         LobbyRealms.onAccountSwitched()
+        Snapshot.withMutableSnapshot { revision++ }
         true
     }.getOrElse {
         LOGGER.error("Failed to switch account in-session", it)
@@ -131,11 +141,8 @@ object AccountSwitch {
 
     private fun authService(): AuthService? = runCatching {
         //? if >= 26.3 {
-        //? if >= 26.4 {
-        /*MinecraftServicesDiscoveryService.create(Minecraft.getInstance().proxy, true, net.minecraft.SharedConstants.getCurrentVersion().id())
-        *///?} else {
+        //~ if >= 26.4 'true)' -> 'true, SharedConstants.getCurrentVersion().id())'
         MinecraftServicesDiscoveryService.create(Minecraft.getInstance().proxy, true)
-        //?}
         //?} else {
         /*YggdrasilAuthenticationService(Minecraft.getInstance().proxy)
         *///?}

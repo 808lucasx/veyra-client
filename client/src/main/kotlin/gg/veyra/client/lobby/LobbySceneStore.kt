@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.nbt.CompoundTag
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.party.PartyScene
+import gg.veyra.client.party.SceneTransfer
 import gg.veyra.client.serverapi.ServerApiProtocol
 import java.nio.file.Files
 import java.nio.file.Path
@@ -310,7 +311,14 @@ object LobbySceneStore {
 
     fun read(entry: LobbySceneEntry): CompoundTag {
         LobbyCapture.takeRoot(entry.id)?.let { return it }
-        if (entry.origin == LobbySceneEntry.ORIGIN_PARTY) return LobbySnapshot.read(Path.of(entry.file))
+        if (entry.origin == LobbySceneEntry.ORIGIN_PARTY) {
+            val path = Path.of(entry.file)
+            SceneTransfer.touch(path)
+            return runCatching { LobbySnapshot.read(path) }.getOrElse {
+                SceneTransfer.forget(path)
+                throw it
+            }
+        }
         if (!entry.bundled) return LobbySnapshot.read(folder.resolve(entry.file))
         val stream = LobbySceneStore::class.java.getResourceAsStream(BUNDLED_ROOT + entry.file)
             ?: error("Missing bundled scene ${entry.file}")
