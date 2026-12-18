@@ -18,6 +18,12 @@ Gradle collects the JARs in `build/libs/<mod version>/`. The [build settings](se
 | Ornithe | 1.8.9 |
 | Fabric | 1.21.1, 1.21.11, 26.1, 26.2, 26.3, 26.4 |
 
+## Manage mod bundles
+
+On Fabric, open **Veyra bundles** from the main menu. Pick bundles and optional mods, then restart Minecraft to load your changes. The **Your mods** tab checks Modrinth for updates to manually installed mods. It asks before updating by default. Windows may finish replacing locked jars after Minecraft closes.
+
+The manager uses Veyra’s catalog and honors launcher channel and metadata overrides. It needs online services enabled. The standard config is `config/veyra-bundles.json`. When Fabric redirects the mods folder, each profile keeps its own `.veyra-bundles/config.json` in that folder. Set `enabled` to `false` while Minecraft is closed to turn off the manager. Minecraft 1.8.9 retains launcher-managed bundles.
+
 ## Test a wardrobe change
 
 Sign in through the [launcher](../launcher/) so the client can load the catalog and assets. See [BackendAuth.kt](src/main/kotlin/gg/veyra/client/network/http/BackendAuth.kt) for how requests are authenticated.

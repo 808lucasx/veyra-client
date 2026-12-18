@@ -14,7 +14,8 @@
     "environment": "client",
     "entrypoints": {
         "preLaunch": [
-            "gg.veyra.VeyraPreLaunch"
+            "gg.veyra.VeyraPreLaunch",
+            "gg.veyra.bundles.BundleUpdater"
         ],
         "client": [
             "gg.veyra.VeyraEntrypoint"
@@ -35,6 +36,19 @@
     "mixins": [
         "mixins.${mod_id}.json"
     ],
+    "custom": {
+        "veyra:menu_api": 1,
+        "veyra:menu": [
+            {
+                "id": "veyra:bundles",
+                "tooltip": "veyra.ui.menu.tooltip",
+                "icon": "assets/veyra/bundles/package.svg",
+                "screen": "gg.veyra.bundles.ui.BundlesScreenFactory",
+                "badge": "gg.veyra.bundles.ui.BundlesBadge",
+                "prompt": "gg.veyra.bundles.ui.MenuPrompts"
+            }
+        ]
+    },
     "depends": {
         "minecraft": "${minor_mc_version}",
         "fabric-api": "*",

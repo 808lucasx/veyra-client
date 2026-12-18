@@ -106,6 +106,7 @@ impl RequestClient {
     }
 
     pub fn new(config: NetConfig) -> Result<Self, RequestError> {
+        crate::install_crypto_provider();
         // Falls back to DNS over HTTPS when the system resolver fails
         let resolver = crate::resolver::FallbackResolver::new()?;
         let builder = || {

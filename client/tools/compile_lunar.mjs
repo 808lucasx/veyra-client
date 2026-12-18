@@ -114,6 +114,30 @@ function controllers(config) {
     return config.default_anim ? [states(Object.entries(config.default_anim).map(([anim, plays_when]) => ({ anim, plays_when })))] : []
 }
 
+// Rose Pedal has two identical falls per petal, staggered by 2.5 seconds,
+// followed by 75 seconds with every petal at zero scale. Repeat one fall.
+// Keep the preceding copy so late starters are already falling at time zero.
+function loopRosePetals(clip) {
+    const period = 20.0417
+    clip.animation_length = period
+    for (const [name, channels] of Object.entries(clip.bones)) {
+        // Reset each flower's local tilt while its parent is invisible.
+        const parent = clip.bones[name.replace("petal_rotation", "petal_xyz")]
+        const start = Math.min(...Object.keys(parent.scale).map(Number))
+        for (const [channel, keys] of Object.entries(channels)) {
+            const first = Math.min(...Object.keys(keys).map(Number))
+            const loop = {}
+            for (const [time, value] of Object.entries(keys)) {
+                const elapsed = Number(time) - first
+                if (elapsed >= period - 0.0001) continue
+                loop[(start + elapsed - period).toFixed(4)] = value
+                loop[(start + elapsed).toFixed(4)] = value
+            }
+            channels[channel] = loop
+        }
+    }
+}
+
 function gecko(entry, files, states) {
     const config = read(path.join(entry.root, entry.resource))
     const program = { attached: config.attached_bone ?? "NONE", controllers: states ?? controllers(config) }
@@ -131,6 +155,7 @@ function gecko(entry, files, states) {
         if (!clip) continue
         const { particle_effects, sound_effects, ...kept } = clip
         kept.bones = Object.fromEntries(Object.entries(clip.bones ?? {}).filter(([name]) => bones.has(name)))
+        if (String(entry.id) === "5784" && anim === "main_slow_baked") loopRosePetals(kept)
         program.animations[anim] = kept
     }
     const steps = operations(config.transformations)

@@ -1,11 +1,23 @@
 # Changelog
 
-All notable changes to PolyPlus are documented in this file.
+Veyra client mod changes and earlier PolyPlus history.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.2.0] - 2026-12-18
+
+### Added
+- Open Veyra bundles from the Fabric main menu to choose bundles, manage individual mods and check for Modrinth updates. Changes take effect on restart.
+- Mods can add main menu buttons, prompts and update badges.
+
+### Changed
+- Featured server order is saved per profile. LootBeams starts off on fresh installs. Oof Mod and Noteable appear in the default mod order.
+- Resizing the Options screen keeps a single Veyra button.
+
+## [1.1.1] - 2026-12-18
 
 ### Added
 - Short Plants mod (Mods tab): hides the top half of tall grass, large ferns, sunflowers and other two-block plants
@@ -17,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In-game notifications use a smaller Veyra card that slides in from the edge, with a coloured badge, a countdown strip and a size that suits the window at any GUI scale
 - Includes everything from PolyPlus 2.6.3 to 2.7.1, listed below
 - Minecraft 26.4 uses the official port, so nameplate effects and the lobby terrain wave work there
+
+### Fixed
+- Wind and other spinning auras keep circling the player during long sessions
+- Rose Pedal Aura no longer disappears for 75 seconds between loops
 
 ## [2.7.1] - 2026-12-15
 

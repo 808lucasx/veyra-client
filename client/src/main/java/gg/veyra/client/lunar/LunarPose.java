@@ -435,7 +435,11 @@ public final class LunarPose {
                     int at = bone * CHANNELS + channel * 3;
                     for (int axis = 0; axis < 3; axis++) {
                         double v = value[axis];
-                        if (!Double.isFinite(v) || Math.abs(v) > 1e6) continue;
+                        if (!Double.isFinite(v)) continue;
+                        // Lifetime-driven spins accumulate turns indefinitely. Reduce in double
+                        // precision before converting to float so the angle keeps advancing.
+                        if (channel == 0) v %= 360.0;
+                        else if (Math.abs(v) > 1e6) continue;
                         if (channel == 0) target[at + axis] = rig.turnOf(bone, axis) + (float) Math.toRadians(axis == 2 ? v : -v);
                         else target[at + axis] = (float) v;
                     }

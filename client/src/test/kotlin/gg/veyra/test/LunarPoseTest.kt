@@ -159,6 +159,55 @@ class LunarPoseTest {
         assertNull(LunarPose.find("unknown"))
     }
 
+    @Test
+    fun `Wind keeps all six arcs spinning after long sessions`() {
+        val rates = listOf(750, 800, 850, 950, 800, 700)
+        val offsets = listOf(0, 90, -30, 0, 90, -30)
+        for ((i, rate) in rates.withIndex()) {
+            val bone = if (i == 0) "spin" else "spin${i + 1}"
+            val wind = requireNotNull(LunarPose.find("6cc15f52112adde8da0b8f795bb3db900563a89f521b7aa64f48ad26446d8f6a"))
+            wind.shape(ROOT.replace("root", bone), 1, 64, 64, emptyArray())
+            val at = parts * 12
+            val row = FloatArray(at + wind.poseFloats())
+            for (time in listOf(0.125, 1500.125, 1500.175, 10800.125)) {
+                wind.sample(1, time, false, row, at, at, true)
+                val expected = Math.toRadians(-(rate * time + offsets[i]))
+                val actual = row[at + 2].toDouble()
+                assertEquals(0.0, Math.IEEEremainder(actual - expected, 2 * PI), 0.0001, "$bone at $time")
+            }
+        }
+    }
+
+    @Test
+    fun `Rose Pedal keeps its staggered petals visible through the old blank interval`() {
+        val rose = requireNotNull(LunarPose.find("d7ab497f99f52b0155ff9c1aeb73e549e2142db07e808659a43778f75f90451e"))
+        val bones = (1..8).joinToString(",") { i ->
+            val name = if (i == 1) "petal_xyz" else "petal_xyz$i"
+            """{"name":"$name","pivot":[0,0,0],"cubes":[{"origin":[0,0,0],"size":[1,1,1],"uv":[0,0]}]}"""
+        }
+        val geometry = """{"minecraft:geometry":[{"description":{"texture_width":32,"texture_height":32},"bones":[$bones]}]}"""
+        val shape = rose.shape(geometry, 1, 32, 32, emptyArray())
+        val at = parts * 12
+        val row = FloatArray(at + rose.poseFloats())
+        val out = FloatArray(shape.boneCount() * 12)
+        for (part in 0 until parts) row.fill(1f, part * 12 + 9, part * 12 + 12)
+        fun sample(time: Double) {
+            rose.sample(1, time, false, row, at, at, true)
+            rose.matrices(row, 0, parts, at, 0, 1f, out, 0)
+        }
+        val petals = shape.vertexBones.toSet()
+        assertEquals(8, petals.size)
+        for (time in 0..1400) {
+            sample(time / 10.0)
+            val visible = petals.count { b -> (0..2).any { out[b * 12 + it] != 0f } }
+            assertTrue(visible >= 7, "$visible petals at ${time / 10.0}s")
+        }
+        sample(10800.0)
+        val before = out.copyOf()
+        sample(10800.0 + 20.0417)
+        assertArrayEquals(before, out, 0.0001f)
+    }
+
     private companion object {
         const val BLACK_WINGS = "c97ddeb83a1408af28950e416a46570a1c2920480e8a848e31f807f7304d7478"
         const val ROOT = """{"minecraft:geometry":[{"description":{"identifier":"geometry.test","texture_width":16,"texture_height":16},

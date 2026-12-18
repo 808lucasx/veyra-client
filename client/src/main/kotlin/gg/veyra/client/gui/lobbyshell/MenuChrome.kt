@@ -26,6 +26,7 @@ import gg.veyra.client.gui.ModIntegrationButton
 import gg.veyra.client.gui.ModIntegrationButtons
 import gg.veyra.client.gui.SocialTextPrimary
 import gg.veyra.client.gui.VeyraWordmark
+import gg.veyra.client.gui.MenuIntegrations
 import gg.veyra.client.lobby.StartupOverlay
 
 private val NAV_UNDERLINE_WIDTH = 27.dp
@@ -79,3 +80,7 @@ internal fun rememberModMenu(): Pair<ModIntegrationButton, ImageBitmap?>? {
     val logo = remember(button) { button?.let { decodeModLogo(it.logo) } }
     return button?.let { it to logo }
 }
+
+@Composable
+internal fun rememberMenuIntegrations(): List<ModIntegrationButton> =
+    if (VeyraMainMenuConfig.hideMainMenuModButtons) emptyList() else remember { MenuIntegrations.buttons() }

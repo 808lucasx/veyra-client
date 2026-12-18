@@ -5,7 +5,7 @@ Veyra grew out of several open-source projects. We’re grateful to Polyfrost an
 | Veyra component | Based on | License text |
 | --- | --- | --- |
 | [Desktop launcher](launcher/) | [OneLauncher](https://github.com/Polyfrost/OneLauncher) | [GNU GPL v3](launcher/LICENSE) |
-| [In-game mod](client/) | [PolyPlus](https://github.com/Polyfrost/PolyPlus) | [GNU GPL v3](client/LICENSE.md) |
+| [In-game mod](client/) | [PolyPlus](https://github.com/Polyfrost/PolyPlus) and the [OneClient bundle manager](https://github.com/Polyfrost/OneClient/pull/5) | [GNU GPL v3](client/LICENSE.md) |
 | [Launcher API](backend/) | Veyra’s launcher service | [GNU AGPL v3](backend/LICENSE) |
 | [Social and cosmetics service](plus-backend/) | [plus-backend](https://github.com/Polyfrost/plus-backend) | [GNU AGPL v3](plus-backend/LICENSE) |
 

@@ -2,6 +2,14 @@
 
 Veyra Client launcher. Earlier history belongs to upstream OneLauncher (see `UPSTREAM.md`).
 
+## 0.3.1 (2026-12-18)
+
+- Restore missing bundle mods when a Minecraft version stops receiving bundles.
+- Replace damaged cached downloads and fix startup on systems with `OPENSSL_ia32cap` set.
+- Control automatic cloud sync in launcher settings. Existing synced instances retain their preferences.
+- Refresh version artwork after startup, show the back button's destination and log game exits.
+- Include the Minecraft version and loader with Modrinth downloads.
+
 ## 0.3.0 (2026-12-16)
 
 Includes OneLauncher 2.15.0 and the fixes made after it.

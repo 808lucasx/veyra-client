@@ -175,6 +175,7 @@ configurations.all {
 if (isOrnithe) {
     sourceSets.main {
         val excluded = listOf(
+            "**/bundles/ui/**",
             "**/client/network/p2p/P2PVoicechatPlugin.kt",
             "**/mixin/client/MixinGameNarrator.java",
             "**/mixin/client/access/HolderReferenceInvoker.java",
@@ -588,6 +589,7 @@ tasks.withType<ProcessResources>().configureEach {
         if (isOrnithe) filter { line ->
             line.replace("\"fabric-api\": \"*\"", "\"osl-keybinds\": \"*\"")
                 .replace("\"java\": \">=21\"", "\"java\": \">=25\"")
+                .replace("\"veyra:menu_api\": 1,", "")
                 .replace("\"controlify\": \"*\"", "")
         }
         expand(
