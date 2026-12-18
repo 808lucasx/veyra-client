@@ -42,7 +42,7 @@ import org.polyfrost.oneconfig.api.notifications.v1.NotificationsManager
 import kotlin.math.ceil
 
 // Sizes are in toast units: one unit is one physical pixel once density() has run (see below).
-private const val CARD_WIDTH = 232f
+internal const val CARD_WIDTH = 232f
 private const val PAD_LEFT = 10f
 private const val PAD_TOP = 10f
 private const val PAD_RIGHT = 12f
@@ -207,6 +207,16 @@ private fun Toast(notification: Notification, k: Float) {
     val travel = (CARD_WIDTH + EDGE) * k
 
     NodeBox(modifier = PolyModifier.align(PolyAlign.Right).margin(right = EDGE * k - slide * travel)) {
+        val connection = ConnectionToast.from(notification)
+        val art = connection?.artwork
+        if (connection != null && art != null) {
+            ConnectionCard(
+                connection, art,
+                PolyModifier.tag(ToastBridge.bodyTag(notification)).fade(if (opaque) null else fadeAlpha),
+                k, hovered, notification.onClick != null,
+            ) { timeLeft.floatValue }
+            return@NodeBox
+        }
         NodeColumn(
             gap = 8f * k,
             modifier = PolyModifier

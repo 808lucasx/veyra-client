@@ -19,7 +19,7 @@ import gg.veyra.client.VeyraConfig
 import gg.veyra.client.network.http.PolyAuthorization
 import gg.veyra.client.network.reconnectDelay
 import gg.veyra.client.ping.PartyPings
-import gg.veyra.client.status.StatusPage
+import gg.veyra.client.gui.toast.ConnectionToast
 import gg.veyra.client.utils.runSuspendCatching
 import gg.veyra.events.WebSocketMessage
 import gg.veyra.privacy.PrivacyConsent
@@ -175,7 +175,7 @@ object PolyConnection {
                     val reason = connectOnce()
                     if (closing || !isActive) break
                     LOGGER.warn("Veyra WebSocket closed: {}", reason)
-                    notifyDisconnected(null)
+                    notifyDisconnected()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: PolyAuthorization.SessionRejectedException) {
@@ -201,16 +201,16 @@ object PolyConnection {
                             tokenRefreshed = true
                             runSuspendCatching { PolyAuthorization.reset() }
                         }
-                        notifyDisconnected(null)
+                        notifyDisconnected()
                     } else if (isTransientHandshakeFailure(e)) {
                         transientFailures++
                         LOGGER.debug("Veyra WebSocket handshake failed ({}); retrying.", e.message)
                         if (transientFailures >= TRANSIENT_FAILURES_BEFORE_NOTIFYING) {
-                            notifyDisconnected(null)
+                            notifyDisconnected()
                         }
                     } else {
                         LOGGER.error("Veyra WebSocket connection failed", e)
-                        notifyDisconnected(e)
+                        notifyDisconnected()
                     }
                 } finally {
                     synchronized(this@PolyConnection) {
@@ -310,15 +310,14 @@ object PolyConnection {
         return false
     }
 
-    private fun notifyDisconnected(error: Exception?) {
+    private fun notifyDisconnected() {
         if (disconnectNotified) return
         val now = System.currentTimeMillis()
         if (disconnectedSinceMs == 0L) disconnectedSinceMs = now
         if (!outageIsWorthNotifying(disconnectedSinceMs, now)) return
         disconnectNotified = true
-        val reason = error?.message?.let { ": $it" } ?: "."
         runCatching {
-            Notifications.error("Veyra", "Lost connection to Veyra$reason Reconnecting...${StatusPage.disconnectHint()}")
+            ConnectionToast.RETRY.show()
         }.onFailure { LOGGER.error("Failed to show disconnect notification", it) }
     }
 
@@ -341,7 +340,7 @@ object PolyConnection {
         if (!disconnectNotified) return
         disconnectNotified = false
         runCatching {
-            Notifications.success("Veyra", "Reconnected to Veyra.")
+            ConnectionToast.ONLINE.show()
         }.onFailure { LOGGER.error("Failed to show reconnect notification", it) }
     }
 

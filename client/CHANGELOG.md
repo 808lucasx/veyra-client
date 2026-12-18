@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-18
+
+### Changed
+- A moonlit landscape and animated dots show when Veyra is reconnecting. A sunrise and a checkmark replace the alert as soon as the connection returns.
+- During a known Veyra outage, select the notification to open the status page. Technical errors stay in the logs.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added
