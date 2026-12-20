@@ -1,6 +1,11 @@
 {
   "veyra.ui.menu.tooltip": "Veyra bundles",
   "veyra.ui.back": "Back",
+  "veyra.ui.disable.title": "Turn off %s?",
+  "veyra.ui.disable.description": "These mods depend on your selection and may stop working if left enabled.",
+  "veyra.ui.disable.failed": "Could not check mod dependencies. No changes were made.",
+  "veyra.ui.disable.anyway": "Continue anyway",
+  "veyra.ui.disable.all": "Also disable dependents",
   "veyra.ui.cancel": "Cancel",
   "veyra.ui.confirm": "Confirm",
   "veyra.ui.continue": "Continue",

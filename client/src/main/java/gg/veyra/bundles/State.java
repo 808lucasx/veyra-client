@@ -1,5 +1,6 @@
 package gg.veyra.bundles;
 
+import gg.veyra.bundles.Deleter.Pending;
 import gg.veyra.bundles.Planner.Tracked;
 import gg.veyra.bundles.api.BundleService.Choice;
 import gg.veyra.bundles.api.BundleService.UpdateMode;
@@ -11,6 +12,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentNavigableMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 
 final class State {
     Map<String, Tracked> files = new TreeMap<>();
@@ -20,7 +23,8 @@ final class State {
     Set<String> answeredOptional = new TreeSet<>();
     Map<String, Map<String, String>> overrides = new TreeMap<>();
     Map<String, String> merged = new TreeMap<>();
-    List<Deferred> deferred = new ArrayList<>();
+    ConcurrentNavigableMap<String, Pending> pending = new ConcurrentSkipListMap<>();
+    List<Deferred> deferred;
     Map<String, Set<String>> typeOptOuts = new TreeMap<>();
     boolean onboarded;
     Map<String, String> declinedUpdates = new TreeMap<>();
@@ -36,7 +40,7 @@ final class State {
         if (answeredOptional == null) answeredOptional = new TreeSet<>();
         if (overrides == null) overrides = new TreeMap<>();
         if (merged == null) merged = new TreeMap<>();
-        if (deferred == null) deferred = new ArrayList<>();
+        if (pending == null) pending = new ConcurrentSkipListMap<>();
         if (declinedUpdates == null) declinedUpdates = new TreeMap<>();
         if (typeOptOuts == null) typeOptOuts = new TreeMap<>();
         if (userUpdates == null) userUpdates = new ArrayList<>();
@@ -50,6 +54,6 @@ final class State {
         UpdateMode updateMode = UpdateMode.PROMPT;
     }
 
-    record Deferred(String delete, String stagedFrom, String moveTo) {
+    record Deferred(String delete, String stagedFrom, String moveTo, String sha1) {
     }
 }

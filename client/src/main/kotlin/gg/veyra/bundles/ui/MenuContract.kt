@@ -27,8 +27,8 @@ class MenuPrompts : Function<Any?, Any?> {
         service.drainNotices().forEach(::notify)
         val parent = menu as? Screen
         val snapshot = BundleState.snapshot.value ?: return null
-        // Wait for the first catalog before offering any defaults.
-        if (snapshot.busy() && !snapshot.onboarded()) {
+        // Retry on this menu when the updater finishes, including after onboarding.
+        if (snapshot.busy()) {
             BundleState.waitForCatalog(parent)
             return null
         }

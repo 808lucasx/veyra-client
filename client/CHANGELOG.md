@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-20
+
+### Changed
+
+- The Fabric bundle manager warns you before disabling or removing mods that other mods need.
+- Existing modpacks can skip setup when most of their bundled mods are already installed. Disabled mods stay disabled.
+- Added Minecraft 26.4.1 to the supported releases.
+
+### Fixed
+
+- Stage mod changes together and finish pending replacements after shutdown when Windows locks files.
+- Hold back updates that require a newer Fabric Loader and show prompts when a check finishes after the menu opens.
+- Correct version-specific mixin targets for chat, rendering, networking and optional mod compatibility.
+
 ## [1.2.1] - 2026-12-18
 
 ### Changed

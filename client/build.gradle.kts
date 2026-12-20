@@ -456,6 +456,7 @@ dependencies {
 
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
     testImplementation("net.fabricmc:fabric-loader-junit:$fabricLoaderVersion")
+    testImplementation("com.google.jimfs:jimfs:1.3.1")
 
     errorprone("com.google.errorprone:error_prone_core:${property("deps.errorprone")}")
 }
@@ -492,6 +493,19 @@ tasks.named<Detekt>("detekt") {
 
 loomExt.uncompressNestedJars = true
 
+if (isOrnithe) {
+    // The legacy client lacks the server GUI Queue appender in Loom's default logging config.
+    tasks.withType<net.fabricmc.loom.task.launch.GenerateLog4jConfigTask>().configureEach {
+        doLast {
+            val config = outputFile.get().asFile
+            val xml = config.readText()
+                .replace(Regex("""<Queue name="ServerGuiConsole"[^>]*>.*?</Queue>""", RegexOption.DOT_MATCHES_ALL), "")
+                .replace(Regex("""<AppenderRef ref="ServerGuiConsole"[^>]*/>"""), "")
+            config.writeText(xml)
+        }
+    }
+}
+
 val modId = property("mod.id") as String
 loomExt.mixin {
     defaultRefmapName.set("mixins.$modId.refmap.json")
@@ -510,6 +524,8 @@ loomExt.runs.configureEach {
     // Shares the run directory between modern versions; 1.8.9 rewrites options.txt in a format they can't read
     runDir(optionalProperty("veyra.runDir") ?: if (isOrnithe) "../../run/ornithe" else "../../run")
     optionalProperty("veyra.cosmeticCheck")?.let { vmArg("-Dveyra.cosmeticCheck=$it") }
+    // Each target can use a different LWJGL build. Windows locks DLLs while another client is running.
+    vmArg("-Dorg.lwjgl.system.SharedLibraryExtractPath=${layout.buildDirectory.dir("run-natives").get().asFile.absolutePath}")
     vmArg("-Dveyra.badge.debug=true")
     vmArg("-Dfabric.classPathGroups=$modOutputGroup")
 }

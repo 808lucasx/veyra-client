@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(targets = "io.github.moehreag.soundfix.sounds.SoundEngineExecutor", remap = false)
 public class MixinSoundEngineExecutor {
     @WrapOperation(
-            method = {"flush", "shutDown"},
+            method = "flush",
             at = @At(value = "INVOKE", target = "Ljava/lang/Thread;interrupt()V", ordinal = 0, remap = false),
             remap = false,
             require = 1

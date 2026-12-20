@@ -39,6 +39,7 @@ import gg.veyra.bundles.api.BundleService
 import gg.veyra.bundles.api.BundleService.BundleView
 import gg.veyra.bundles.api.BundleService.Choice
 import gg.veyra.bundles.api.BundleService.FileView
+import gg.veyra.bundles.api.BundleService.Leaving
 import gg.veyra.bundles.api.BundleService.Snapshot
 import gg.veyra.bundles.api.BundleService.UpdateMode
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
@@ -110,6 +111,26 @@ private fun ColumnScope.Manager(service: BundleService, snapshot: Snapshot) {
     }
 }
 
+private class DisableRequest(val name: String, val leaving: Leaving, val apply: (List<String>) -> Unit)
+
+private fun checkDependents(
+    service: BundleService, bundle: String, key: String?, choice: Choice, name: String,
+    ask: (DisableRequest) -> Unit, apply: (List<String>) -> Unit,
+) {
+    val screen = currentScreen()
+    service.leaving(bundle, key, choice).whenComplete { leaving, error ->
+        Minecraft.getInstance().execute {
+            if (currentScreen() === screen) {
+                when {
+                    error != null -> Toasts.show(tr("veyra.ui.disable.failed"), StatusTone.Danger)
+                    leaving.dependents().isEmpty() -> apply(emptyList())
+                    else -> ask(DisableRequest(name, leaving, apply))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ColumnScope.BundlesTab(service: BundleService, snapshot: Snapshot) {
     val bundles = snapshot.bundles().filter { !it.hidden() }.sortedWith(compareBy({ it.category().orEmpty() }, { it.name() }))
@@ -117,13 +138,33 @@ private fun ColumnScope.BundlesTab(service: BundleService, snapshot: Snapshot) {
         EmptyState(tr("veyra.ui.manager.no_bundles"))
         return
     }
+    var request by remember { mutableStateOf<DisableRequest?>(null) }
     ScrollBody {
-        bundles.forEach { BundleCard(service, it) }
+        bundles.forEach { BundleCard(service, it) { pending -> request = pending } }
+    }
+    request?.let { pending ->
+        val dependents = pending.leaving.dependents()
+        Dialog(onDismiss = { request = null }) {
+            DialogTitle(tr("veyra.ui.disable.title", pending.name))
+            Secondary(tr("veyra.ui.disable.description"))
+            ScrollBody { dependents.forEach { Heading(it.name()) } }
+            Buttons {
+                TextButton(tr("veyra.ui.cancel"), { request = null })
+                TextButton(tr("veyra.ui.disable.anyway"), {
+                    request = null
+                    pending.apply(emptyList())
+                }, style = ControlStyle.Danger)
+                TextButton(tr("veyra.ui.disable.all"), {
+                    request = null
+                    pending.apply(dependents.map { it.path() })
+                }, style = ControlStyle.Primary)
+            }
+        }
     }
 }
 
 @Composable
-private fun BundleCard(service: BundleService, bundle: BundleView) {
+private fun BundleCard(service: BundleService, bundle: BundleView, ask: (DisableRequest) -> Unit) {
     var expanded by remember(bundle.name()) { mutableStateOf(false) }
     val files = bundle.files().filter { !it.hidden() }
     Panel {
@@ -141,16 +182,29 @@ private fun BundleCard(service: BundleService, bundle: BundleView) {
             if (files.isNotEmpty()) {
                 TextButton(tr(if (expanded) "veyra.ui.bundle.hide_files" else "veyra.ui.bundle.show_files"), { expanded = !expanded }, size = ControlSize.Compact)
             }
-            Switch(bundle.enabled(), { service.setBundleEnabled(bundle.name(), it) }, stateLabel = false)
+            Switch(bundle.enabled(), { enabled ->
+                if (enabled) service.setBundleEnabled(bundle.name(), true)
+                else checkDependents(service, bundle.name(), null, Choice.DISABLED, bundle.name(), ask) {
+                    service.setBundleEnabled(bundle.name(), false, it)
+                }
+            }, stateLabel = false)
         }
-        if (expanded) files.forEach { FileControls(service, it, bundle.enabled()) }
+        if (expanded) files.forEach { FileControls(service, it, bundle.enabled(), ask) }
     }
 }
 
 @Composable
-private fun FileControls(service: BundleService, file: FileView, bundleEnabled: Boolean) {
+private fun FileControls(service: BundleService, file: FileView, bundleEnabled: Boolean, ask: (DisableRequest) -> Unit) {
     FileRow(file) {
-        val set = { choice: Choice -> service.setFileChoice(file.bundle(), file.key(), choice) }
+        val set = { choice: Choice ->
+            if (choice == Choice.ENABLED) service.setFileChoice(file.bundle(), file.key(), choice)
+            else {
+                val name = file.name().takeUnless { it.isNullOrBlank() } ?: file.path().substringAfterLast('/')
+                checkDependents(service, file.bundle(), file.key(), choice, name, ask) {
+                    service.setFileChoice(file.bundle(), file.key(), choice, it)
+                }
+            }
+        }
         if (file.choice() == Choice.REMOVED) {
             Secondary(tr("veyra.ui.file.removed"))
             TextButton(tr("veyra.ui.file.restore"), { set(Choice.ENABLED) }, enabled = bundleEnabled, size = ControlSize.Compact)

@@ -226,4 +226,5 @@ object BadMods {
         .joinToString(" ")
         .replace(Regex("""\[([^]]*)]\([^)]*\)"""), "$1")
         .replace(Regex("""[*`]"""), "")
+        .replace(Regex("""\bOneClient\b"""), "Veyra")
 }

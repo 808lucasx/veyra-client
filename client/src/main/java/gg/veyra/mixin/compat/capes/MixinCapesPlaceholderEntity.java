@@ -35,7 +35,11 @@ public abstract class MixinCapesPlaceholderEntity {
             //?} else {
             /*method = {"getSkin", "getSkinTexture", "getCapeTexture"},
             *///?}
-            at = @At(value = "FIELD", target = "Lme/cael/capes/render/PlaceholderEntity;skin", opcode = Opcodes.GETSTATIC),
+            //? if >= 1.21.10 {
+            at = @At(value = "FIELD", target = "Lme/cael/capes/render/PlaceholderEntity;skin:Lnet/minecraft/world/entity/player/PlayerSkin;", opcode = Opcodes.GETSTATIC),
+            //?} else {
+            /*at = @At(value = "FIELD", target = "Lme/cael/capes/render/PlaceholderEntity;skin:Lnet/minecraft/client/resources/PlayerSkin;", opcode = Opcodes.GETSTATIC),
+            *///?}
             remap = false,
             require = 0,
             expect = 0

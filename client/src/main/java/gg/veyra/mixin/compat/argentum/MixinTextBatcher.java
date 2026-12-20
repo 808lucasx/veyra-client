@@ -43,7 +43,7 @@ public abstract class MixinTextBatcher {
         return visible && !shadow;
     }
 
-    @ModifyArg(method = "layout", at = @At(value = "INVOKE", target = "Ldev/rdh/argentum/impl/render/gui/TextBatcher;decoration"), index = 0, require = 0)
+    @ModifyArg(method = "layout", at = @At(value = "INVOKE", target = "Ldev/rdh/argentum/impl/render/gui/TextBatcher;decoration(FFFFLnet/minecraft/client/render/texture/TextureManager;Z)V"), index = 0, require = 0)
     private float veyra$tintDecoration(float x) {
         veyra$untint = false;
         return x;

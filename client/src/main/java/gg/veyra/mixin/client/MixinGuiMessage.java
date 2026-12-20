@@ -12,6 +12,7 @@ import net.minecraft.client.multiplayer.chat.GuiMessage;
 /*import net.minecraft.client.GuiMessage;
 *///?}
 
+//? if >= 1.21.11 {
 @Mixin(GuiMessage.class)
 public class MixinGuiMessage {
     // emoji are applied to the display lines only, so the stored message stays comparable for chat compacting mods
@@ -24,3 +25,4 @@ public class MixinGuiMessage {
         return EmojiRegistry.transformForViewer(text);
     }
 }
+//?}

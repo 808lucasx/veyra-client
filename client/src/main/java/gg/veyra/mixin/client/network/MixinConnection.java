@@ -17,7 +17,7 @@ public abstract class MixinConnection {
         method = "connect",
         at = @At(
             value = "INVOKE",
-            target = "channel(Ljava/lang/Class;)Lio/netty/bootstrap/AbstractBootstrap;"
+            target = "Lio/netty/bootstrap/Bootstrap;channel(Ljava/lang/Class;)Lio/netty/bootstrap/AbstractBootstrap;"
         ),
         require = 0
     )

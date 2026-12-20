@@ -1,5 +1,11 @@
 package gg.veyra.test
 
+import com.google.common.jimfs.Configuration
+import com.google.common.jimfs.Jimfs
+import java.nio.file.FileSystem
+import org.junit.jupiter.api.extension.AnnotatedElementContext
+import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.io.TempDirFactory
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -13,8 +19,27 @@ import gg.veyra.client.gui.screens.packs.PackFiles
 import gg.veyra.client.gui.screens.packs.PackMovePlan
 
 class PackMovePlanTest {
+    // Windows may require elevated privileges for symlinks. Keep the link tests runnable without them.
+    class PackDirectory : TempDirFactory {
+        private var memory: FileSystem? = null
+
+        override fun createTempDirectory(element: AnnotatedElementContext, context: ExtensionContext): Path {
+            if (java.io.File.separatorChar != '\\') return Files.createTempDirectory("packs")
+            val fs = Jimfs.newFileSystem(Configuration.unix())
+            memory = fs
+            return Files.createTempDirectory(fs.getPath("/"), "packs")
+        }
+
+        override fun close() {
+            memory?.close()
+        }
+    }
+
+    @TempDir(factory = PackDirectory::class)
+    lateinit var root: Path
+
     @Test
-    fun `moving a pack into a symlinked alias of its folder plans nothing`(@TempDir root: Path) {
+    fun `moving a pack into a symlinked alias of its folder plans nothing`() {
         val real = Files.createDirectory(root.resolve("a"))
         Files.writeString(real.resolve("pack.zip"), "content")
         val alias = Files.createSymbolicLink(root.resolve("b"), real)
@@ -26,9 +51,9 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `moving a relative symlink pack deeper keeps it pointing at the same file`(@TempDir root: Path) {
+    fun `moving a relative symlink pack deeper keeps it pointing at the same file`() {
         Files.writeString(root.resolve("real.zip"), "content")
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../real.zip"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../real.zip"))
         val target = root.resolve("b/deeper/pack.zip")
 
         PackFiles.move(link, target, overwrite = false)
@@ -38,10 +63,10 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `moving a relative symlink pack out of a symlinked folder resolves against the real parent`(@TempDir root: Path) {
+    fun `moving a relative symlink pack out of a symlinked folder resolves against the real parent`() {
         val outside = Files.createDirectories(root.resolve("outside/a"))
         Files.writeString(root.resolve("outside/real.zip"), "content")
-        Files.createSymbolicLink(outside.resolve("pack.zip"), Path.of("../real.zip"))
+        Files.createSymbolicLink(outside.resolve("pack.zip"), root.fileSystem.getPath("../real.zip"))
         val packs = Files.createDirectory(root.resolve("packs"))
         Files.writeString(packs.resolve("real.zip"), "decoy")
         Files.createSymbolicLink(packs.resolve("b"), outside)
@@ -54,10 +79,10 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `two links to the same file are distinct packs`(@TempDir root: Path) {
+    fun `two links to the same file are distinct packs`() {
         Files.writeString(root.resolve("real.zip"), "content")
-        Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../real.zip"))
-        Files.createSymbolicLink(Files.createDirectory(root.resolve("b")).resolve("pack.zip"), Path.of("../real.zip"))
+        Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../real.zip"))
+        Files.createSymbolicLink(Files.createDirectory(root.resolve("b")).resolve("pack.zip"), root.fileSystem.getPath("../real.zip"))
 
         val plan = PackMovePlan.of(listOf("file/a/pack.zip"), { root.resolve("a/pack.zip") }, root.resolve("b"))
 
@@ -65,9 +90,9 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `overwriting the target of a link is refused`(@TempDir root: Path) {
+    fun `overwriting the target of a link is refused`() {
         val real = Files.writeString(root.resolve("pack.zip"), "content")
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../pack.zip"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../pack.zip"))
 
         assertThrows(IOException::class.java) { PackFiles.move(link, real, overwrite = true) }
 
@@ -76,9 +101,9 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `moving a link leaves unrelated dotfiles beside the target alone`(@TempDir root: Path) {
+    fun `moving a link leaves unrelated dotfiles beside the target alone`() {
         Files.writeString(root.resolve("real.zip"), "content")
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../real.zip"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../real.zip"))
         val dest = Files.createDirectories(root.resolve("b/c"))
         val bystander = Files.writeString(dest.resolve(".veyra-link-0-pack.zip"), "keep")
 
@@ -89,12 +114,12 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `a link through a symlinked folder and dot-dot keeps its real target`(@TempDir root: Path) {
+    fun `a link through a symlinked folder and dot-dot keeps its real target`() {
         Files.createDirectories(root.resolve("deep/x"))
         Files.writeString(root.resolve("deep/real.zip"), "content")
         Files.writeString(root.resolve("real.zip"), "decoy")
         Files.createSymbolicLink(root.resolve("via"), root.resolve("deep/x"))
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../via/../real.zip"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../via/../real.zip"))
         val target = root.resolve("b/c/pack.zip")
 
         PackFiles.move(link, target, overwrite = false)
@@ -103,9 +128,9 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `an absolute move writes absolute link text`(@TempDir root: Path) {
+    fun `an absolute move writes absolute link text`() {
         Files.writeString(root.resolve("real.zip"), "content")
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../real.zip"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../real.zip"))
         val target = root.resolve("pack.zip")
 
         PackFiles.move(link, target, overwrite = false, absoluteLink = true)
@@ -115,10 +140,10 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `overwriting a link the source chains through is refused`(@TempDir root: Path) {
+    fun `overwriting a link the source chains through is refused`() {
         Files.writeString(root.resolve("real.zip"), "content")
-        val middle = Files.createSymbolicLink(root.resolve("pack.zip"), Path.of("real.zip"))
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../pack.zip"))
+        val middle = Files.createSymbolicLink(root.resolve("pack.zip"), root.fileSystem.getPath("real.zip"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../pack.zip"))
 
         assertThrows(IOException::class.java) { PackFiles.move(link, middle, overwrite = true) }
 
@@ -127,11 +152,11 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `replacing a folder pack with a link into it is refused`(@TempDir root: Path) {
+    fun `replacing a folder pack with a link into it is refused`() {
         val outer = Files.createDirectory(root.resolve("big"))
         Files.writeString(outer.resolve("pack.mcmeta"), "{}")
         Files.writeString(Files.createDirectory(outer.resolve("inner")).resolve("pack.mcmeta"), "{}")
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("big"), Path.of("../big/inner"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("big"), root.fileSystem.getPath("../big/inner"))
 
         assertThrows(IOException::class.java) { PackFiles.move(link, outer, overwrite = true) }
 
@@ -141,10 +166,10 @@ class PackMovePlanTest {
 
     //? if > 1.8.9 {
     @Test
-    fun `a link chain is not moved to the top level`(@TempDir root: Path) {
+    fun `a link chain is not moved to the top level`() {
         Files.writeString(root.resolve("real.zip"), "content")
-        Files.createSymbolicLink(root.resolve("middle.zip"), Path.of("real.zip"))
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../middle.zip"))
+        Files.createSymbolicLink(root.resolve("middle.zip"), root.fileSystem.getPath("real.zip"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../middle.zip"))
 
         assertThrows(IOException::class.java) { PackFiles.move(link, root.resolve("pack.zip"), overwrite = false, absoluteLink = true) }
 
@@ -152,9 +177,9 @@ class PackMovePlanTest {
     }
 
     @Test
-    fun `a link to a file not named zip is not moved to the top level`(@TempDir root: Path) {
+    fun `a link to a file not named zip is not moved to the top level`() {
         Files.writeString(root.resolve("real.bin"), "content")
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../real.bin"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../real.bin"))
 
         assertThrows(IOException::class.java) { PackFiles.move(link, root.resolve("pack.zip"), overwrite = false, absoluteLink = true) }
 
@@ -162,10 +187,10 @@ class PackMovePlanTest {
     }
     //?} else {
     /*@Test
-    fun `a link chain moves to the top level`(@TempDir root: Path) {
+    fun `a link chain moves to the top level`() {
         Files.writeString(root.resolve("real.zip"), "content")
-        Files.createSymbolicLink(root.resolve("middle.zip"), Path.of("real.zip"))
-        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), Path.of("../middle.zip"))
+        Files.createSymbolicLink(root.resolve("middle.zip"), root.fileSystem.getPath("real.zip"))
+        val link = Files.createSymbolicLink(Files.createDirectory(root.resolve("a")).resolve("pack.zip"), root.fileSystem.getPath("../middle.zip"))
 
         PackFiles.move(link, root.resolve("pack.zip"), overwrite = false, absoluteLink = true)
 
