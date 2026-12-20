@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-20
+
+### Fixed
+
+- Fixed a startup crash on Minecraft 1.8.9 Ornithe with SoundFix 1.2.0. SoundFix 1.1.0 remains supported.
+
 ## [1.2.2] - 2026-12-20
 
 ### Changed

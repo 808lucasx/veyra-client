@@ -70,6 +70,14 @@ jobs:
           mkdir -p "$out/launcher/mods"
           find "build/libs/$VERSION" -name 'veyra-*.jar' ! -name '*-sources.jar' -exec cp {} "$out/launcher/mods/" \;
           ls "$out/launcher/mods"
+          # TinyRemapper can narrow selectors to the compile-only SoundFix version.
+          hook=$(javap -v -p -classpath "$out/launcher/mods/veyra-$VERSION+1.8.9.jar" gg.veyra.mixin.compat.soundfix.MixinSoundEngineExecutor)
+          for target in 'flush()V' 'shutDown()V'; do
+            if ! grep -F 'method=[' <<< "$hook" | grep -Fq "$target"; then
+              echo "::error::Packaged Ornithe JAR is missing SoundFix target $target"
+              exit 1
+            fi
+          done
           (cd "$out" && zip -qrX "$RUNNER_TEMP/veyra-bundles.zip" launcher)
           (cd "$RUNNER_TEMP" && sha256sum veyra-bundles.zip > veyra-bundles.zip.sha256)
 
