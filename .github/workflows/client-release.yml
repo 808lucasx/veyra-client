@@ -56,6 +56,13 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
+      - name: Test legacy skull cache compatibility
+        run: >-
+          ./gradlew :1.8.9-ornithe:test
+          --tests gg.veyra.compat.IdentitySortKeysTest
+          --tests gg.veyra.compat.SkullCacheMixinTest
+          --no-daemon --stacktrace
+
       - name: Build every Minecraft version
         run: ./gradlew buildAndCollect --no-daemon --stacktrace
 
@@ -78,6 +85,12 @@ jobs:
               exit 1
             fi
           done
+          skull_hook=$(javap -v -p -classpath "$out/launcher/mods/veyra-$VERSION+1.8.9.jar" gg.veyra.mixin.compat.skinlayers.MixinSkullCacheComparator)
+          if ! grep -Fq 'compare(Ljava/lang/Object;Ljava/lang/Object;)I' <<< "$skull_hook" || \
+             ! grep -Fq 'Lorg/polyfrost/skinlayers/SkullLayerBinder$Baked;getUsed()J' <<< "$skull_hook"; then
+            echo "::error::Packaged Ornithe JAR is missing the Legacy Skin Layers cache fix selectors"
+            exit 1
+          fi
           (cd "$out" && zip -qrX "$RUNNER_TEMP/veyra-bundles.zip" launcher)
           (cd "$RUNNER_TEMP" && sha256sum veyra-bundles.zip > veyra-bundles.zip.sha256)
 

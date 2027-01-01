@@ -541,6 +541,8 @@
     "compat.oneconfig.MixinGlHost",
     "compat.polyblur.MixinPolyBlurConfigLobby",
     "compat.polyhitbox.MixinPolyHitboxRenderer",
+    //? if = 1.8.9
+    //"compat.skinlayers.MixinSkullCacheComparator",
     //? if > 1.8.9
     "compat.polytone.MixinPolytoneFabric",
     //? if >= 26.2
