@@ -9,6 +9,8 @@ import kotlinx.coroutines.launch
 import gg.veyra.client.cosmetics.BundleCatalog
 import gg.veyra.client.cosmetics.CosmeticCatalog
 import gg.veyra.client.cosmetics.CosmeticStore
+import gg.veyra.client.cosmetics.StorePageResults
+import gg.veyra.client.cosmetics.fetchStorePages
 import gg.veyra.client.cosmetics.MojangCapeState
 import gg.veyra.client.cosmetics.outfits.LibraryState
 import gg.veyra.client.cosmetics.outfits.OutfitLibrary
@@ -80,29 +82,19 @@ internal class WardrobeStoreData {
         loading = false
     }
 
-    private class StoreResults(val items: List<CosmeticStoreInfo>, val partial: Boolean)
-
-    private suspend fun searchAll(type: CosmeticType): StoreResults? {
-        val results = LinkedHashMap<Int, CosmeticStoreInfo>()
-        var page = 1
-        do {
-            val response = CosmeticStore.search(
+    private suspend fun searchAll(type: CosmeticType): StorePageResults? =
+        fetchStorePages { page ->
+            CosmeticStore.search(
                 page = page,
                 perPage = CosmeticStore.MAX_PAGE_SIZE,
                 sort = CosmeticStore.Sort.Popularity,
                 types = listOf(type.serializedName),
                 reportFailures = false,
-            ).getOrNull() ?: return if (page == 1) null else StoreResults(results.values.toList(), partial = true)
-            response.results.forEach { results.putIfAbsent(it.id, it) }
-            page++
-        } while (page <= response.pagination.totalPages && page <= MAX_STORE_PAGES)
-        return StoreResults(results.values.toList(), partial = false)
-    }
+            ).getOrNull()
+        }
 }
 
 private const val FEATURED_ROW_SIZE = 6
-
-private const val MAX_STORE_PAGES = 10
 
 private const val STORE_LOADING = "Loading the store..."
 

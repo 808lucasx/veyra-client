@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.5] - 2027-01-01
+
+### Fixed
+
+- Marketplace and wardrobe store listings now load every catalogue page, making cosmetics beyond the first 1,000 entries, including Blackthorn, visible and searchable. Failed refreshes preserve the last complete marketplace catalogue.
+
 ## [1.2.4] - 2027-01-01
 
 ### Fixed

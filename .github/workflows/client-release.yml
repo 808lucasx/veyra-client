@@ -56,11 +56,12 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Test legacy skull cache compatibility
+      - name: Test catalogue pagination and legacy skull cache compatibility
         run: >-
           ./gradlew :1.8.9-ornithe:test
           --tests gg.veyra.compat.IdentitySortKeysTest
           --tests gg.veyra.compat.SkullCacheMixinTest
+          --tests gg.veyra.test.StorePagesTest
           --no-daemon --stacktrace
 
       - name: Build every Minecraft version

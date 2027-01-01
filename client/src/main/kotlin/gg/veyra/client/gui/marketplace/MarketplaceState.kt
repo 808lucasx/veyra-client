@@ -12,6 +12,7 @@ import gg.veyra.client.cosmetics.BillingService
 import gg.veyra.client.cosmetics.BundleCatalog
 import gg.veyra.client.cosmetics.CosmeticCatalog
 import gg.veyra.client.cosmetics.CosmeticStore
+import gg.veyra.client.cosmetics.fetchStorePages
 import gg.veyra.client.gui.preview.PreviewEmote
 import gg.veyra.client.gui.preview.PreviewEmotes
 import gg.veyra.client.gui.wardrobe.CartEntry
@@ -57,7 +58,6 @@ internal val CosmeticType.pluralName: String
 
 internal fun String.titled(): String = replaceFirstChar { it.uppercase() }
 
-private const val MAX_PAGES = 10
 private const val NEW_ROW = 4
 private const val NEW_LABEL = "New"
 
@@ -167,15 +167,10 @@ internal class MarketplaceState {
     }
 
     private suspend fun fetchItems(): List<CosmeticStoreInfo>? {
-        val results = LinkedHashMap<Int, CosmeticStoreInfo>()
-        var page = 1
-        do {
-            val response = CosmeticStore.search(page = page, perPage = CosmeticStore.MAX_PAGE_SIZE, sort = CosmeticStore.Sort.Popularity).getOrNull()
-                ?: return null
-            response.results.filter { it.type != CosmeticType.Unknown }.forEach { results.putIfAbsent(it.id, it) }
-            page++
-        } while (page <= response.pagination.totalPages && page <= MAX_PAGES)
-        return results.values.toList()
+        val fetched = fetchStorePages { page ->
+            CosmeticStore.search(page = page, perPage = CosmeticStore.MAX_PAGE_SIZE, sort = CosmeticStore.Sort.Popularity).getOrNull()
+        }
+        return fetched?.takeUnless { it.partial }?.items?.filter { it.type != CosmeticType.Unknown }
     }
 
     private suspend fun liveBundle(items: List<CosmeticStoreInfo>): MarketBundle? {
