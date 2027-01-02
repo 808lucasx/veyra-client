@@ -14,6 +14,8 @@ import net.minecraft.client.Minecraft
 import org.apache.logging.log4j.LogManager
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.VeyraConfig
+import gg.veyra.VeyraConstants
+import java.io.File
 import gg.veyra.client.cosmetics.colors.ColourSaves
 import gg.veyra.client.cosmetics.sets.BonusPreview
 import gg.veyra.client.network.http.bodyOrThrow
@@ -102,6 +104,12 @@ object CosmeticCatalog {
 
     @Volatile
     private var ownershipListed = false
+
+    @Volatile
+    private var cachedWardrobeKey: String? = null
+    @Volatile
+    private var lastPublicCatalogue: Pair<String, CosmeticList>? = null
+    private val wardrobeDisk = WardrobeMetadataCache(File("${VeyraConstants.NAME}/cache/wardrobe").toPath())
 
     @Volatile
     private var lastCatalogLoadStartMs = 0L
@@ -256,7 +264,42 @@ object CosmeticCatalog {
         }
     }
 
+    /** Restore list metadata only. Live responses still control equipment and ownership validation. */
+    internal suspend fun restoreCachedWardrobe() {
+        val key = cosmeticCatalogueKey()
+        if (catalogListed || ownershipListed || cachedWardrobeKey == key) return
+        val saved = wardrobeDisk.read(key) ?: return
+        val restored = lock.withLock {
+            if (key != cosmeticCatalogueKey() || catalogListed || ownershipListed) return@withLock false
+            val known = saved.catalogue.contents.filter { it.type != CosmeticType.Unknown }
+            val (emotes, groups) = known.partition { it.type == CosmeticType.Emote }
+            publicIds = known.flatMap { it.variants }.mapTo(HashSet()) { it.id }
+            publicGroups = groups.associate { it.key to it.toMeta() }
+            for (group in groups) {
+                groupMeta[group.key] = group.toMeta()
+                for (definition in group.flatten()) cosmeticDefinitions[definition.id] = definition
+            }
+            val owned = saved.owned.filter { it.type != CosmeticType.Unknown }
+            for (group in owned) {
+                for (definition in group.flatten()) cosmeticDefinitions.putIfAbsent(definition.id, definition)
+                groupMeta[group.key] = ownedGroupMeta(group)
+            }
+            for (definition in emotes.flatMap { it.flatten() } + saved.emotes.map { it.asCosmeticDefinition() }) {
+                emoteDefinitions[definition.id] = definition
+            }
+            ownedCosmeticIds = owned.flatMap { it.variants }.mapTo(HashSet()) { it.id }
+            ownedEmoteIds = saved.emotes.mapTo(HashSet()) { it.id }
+            cachedWardrobeKey = key
+            true
+        }
+        if (restored) version++
+    }
+
+    fun hasWardrobeMetadata(): Boolean =
+        (catalogListed && ownershipListed) || cachedWardrobeKey == cosmeticCatalogueKey()
+
     private suspend fun loadCatalog(background: Boolean): Boolean {
+        val requestKey = cosmeticCatalogueKey()
         val startedMs = System.currentTimeMillis()
         val generation = catalogGeneration.incrementAndGet()
         val cosmetics = runSuspendCatching {
@@ -288,6 +331,7 @@ object CosmeticCatalog {
         val flattenedEmotes = emoteGroups.flatMap { it.flatten() }
 
         val applied = lock.withLock {
+            if (requestKey != cosmeticCatalogueKey()) return@withLock false
             if (generation < appliedCatalogGeneration) return@withLock false
             appliedCatalogGeneration = generation
             val listed = flattened.mapTo(HashSet()) { it.id }
@@ -318,6 +362,7 @@ object CosmeticCatalog {
             }
             applyLocal()
             catalogListed = true
+            lastPublicCatalogue = requestKey to cosmetics
             true
         }
         if (!applied) {
@@ -638,7 +683,8 @@ object CosmeticCatalog {
         LOGGER.error("Failed to fetch cosmetic catalog", error)
     }
 
-    suspend fun refreshPlayer(): Result<Unit> {
+    suspend fun refreshPlayer(afterFetch: suspend () -> Unit = {}): Result<Unit> {
+        val requestKey = cosmeticCatalogueKey()
         val seenGeneration = lock.withLock { appliedCatalogGeneration }
         val seenChoice = ColourSaves.particleChoices.seen()
         val player = VeyraClient.HTTP
@@ -649,6 +695,8 @@ object CosmeticCatalog {
             }
             .getOrElse { return Result.failure(it) }
 
+        afterFetch()
+        if (requestKey != cosmeticCatalogueKey()) return Result.success(Unit)
         val ownedGroups = player.owned.filter { it.type != CosmeticType.Unknown }
         val ownedDefs = ownedGroups.flatMap { it.flatten() }
         val equippedKnown = player.equipped.filterKeys { it != BodySlot.Unknown }
@@ -662,12 +710,16 @@ object CosmeticCatalog {
         }
 
         var changed = false
+        var saveMetadata = false
         val owned = lock.withLock {
             val catalogMoved = appliedCatalogGeneration != seenGeneration
             serverEquipped = equippedKnown
             localEquipped = EquippedCosmetics(equippedKnown)
-            ownedCosmeticIds = ownedDefs.map { it.id }.toSet()
-            ownedEmoteIds = player.emotes.map { it.id }.toSet()
+            val nextOwned = ownedDefs.map { it.id }.toSet()
+            val nextEmotes = player.emotes.map { it.id }.toSet()
+            saveMetadata = !ownershipListed || ownedCosmeticIds != nextOwned || ownedEmoteIds != nextEmotes
+            ownedCosmeticIds = nextOwned
+            ownedEmoteIds = nextEmotes
             selectedEmoteId?.let {
                 if (it !in ownedEmoteIds) {
                     selectedEmoteId = null
@@ -699,6 +751,12 @@ object CosmeticCatalog {
             ownedCosmetics + ownedEmotes
         }
         if (changed) version++
+
+        if (changed || saveMetadata) {
+            lastPublicCatalogue?.takeIf { it.first == requestKey && requestKey == cosmeticCatalogueKey() }?.let { (_, catalogue) ->
+                wardrobeDisk.write(requestKey, WardrobeMetadata(catalogue, ownedGroups, player.emotes))
+            }
+        }
 
         //? if >= 1.21.1 || = 1.8.9 {
         val equippedIds = equippedKnown.values.toSet()
@@ -917,6 +975,8 @@ object CosmeticCatalog {
     fun reset() {
         catalogListed = false
         ownershipListed = false
+        cachedWardrobeKey = null
+        lastPublicCatalogue = null
         unknownRefreshes.clear()
         idLookups.clear()
         cosmeticDefinitions.clear()

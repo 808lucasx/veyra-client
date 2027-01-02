@@ -3,14 +3,16 @@ package gg.veyra.client.gui.wardrobe
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import gg.veyra.client.cosmetics.BundleCatalog
 import gg.veyra.client.cosmetics.CosmeticCatalog
 import gg.veyra.client.cosmetics.CosmeticStore
-import gg.veyra.client.cosmetics.StorePageResults
-import gg.veyra.client.cosmetics.fetchStorePages
+import gg.veyra.client.cosmetics.StoreDiskCache
+import gg.veyra.client.cosmetics.cosmeticCatalogueKey
+import gg.veyra.client.cosmetics.loadWardrobeStoreCatalogue
+import gg.veyra.VeyraConstants
+import java.io.File
 import gg.veyra.client.cosmetics.MojangCapeState
 import gg.veyra.client.cosmetics.outfits.LibraryState
 import gg.veyra.client.cosmetics.outfits.OutfitLibrary
@@ -22,11 +24,19 @@ import gg.veyra.client.network.http.responses.CosmeticStoreInfo
 import gg.veyra.client.network.http.responses.CosmeticType
 import gg.veyra.client.network.http.responses.DiscoveredBonus
 
-internal class WardrobeStoreData {
-    var byType by mutableStateOf<Map<CosmeticType, List<CosmeticStoreInfo>>>(emptyMap())
-    var popular by mutableStateOf<List<CosmeticStoreInfo>>(emptyList())
-    var newest by mutableStateOf<List<CosmeticStoreInfo>>(emptyList())
-    var bundles by mutableStateOf<List<BundleInfo>>(emptyList())
+private object WardrobeStoreMemory {
+    var key: String? = null
+    var items: List<CosmeticStoreInfo>? = null
+    var bundles: List<BundleInfo> = emptyList()
+    val disk = StoreDiskCache(File("${VeyraConstants.NAME}/cache/marketplace").toPath())
+}
+
+internal class WardrobeStoreData(private val key: String = cosmeticCatalogueKey()) {
+    private val saved = WardrobeStoreMemory.items.takeIf { WardrobeStoreMemory.key == key }
+    var byType by mutableStateOf(saved.orEmpty().groupBy { it.type })
+    var popular by mutableStateOf(saved.orEmpty().take(FEATURED_ROW_SIZE))
+    var newest by mutableStateOf(saved.orEmpty().sortedFor(WardrobeSort.Newest).take(FEATURED_ROW_SIZE))
+    var bundles by mutableStateOf(WardrobeStoreMemory.bundles.takeIf { WardrobeStoreMemory.key == key }.orEmpty())
     var loading by mutableStateOf(true)
     var featuredLoading by mutableStateOf(true)
     var failedTypes by mutableStateOf<Set<CosmeticType>>(emptySet())
@@ -47,51 +57,42 @@ internal class WardrobeStoreData {
         loading = true
         featuredLoading = true
         val types = CosmeticType.entries.filter { it != CosmeticType.Unknown }
-        coroutineScope {
-            launch {
-                val popularFetched = async {
-                    CosmeticStore.search(perPage = FEATURED_ROW_SIZE, sort = CosmeticStore.Sort.Popularity).getOrNull()
-                        ?.also { response -> popular = response.results.filter { it.type != CosmeticType.Unknown } }
-                }
-                val newestFetched = async {
-                    CosmeticStore.search(perPage = FEATURED_ROW_SIZE, sort = CosmeticStore.Sort.Newest).getOrNull()
-                        ?.also { response -> newest = response.results.filter { it.type != CosmeticType.Unknown } }
-                }
-                val bundlesFetched = async {
-                    BundleCatalog.search(perPage = FEATURED_ROW_SIZE).getOrNull()
-                        ?.also { response -> bundles = response.bundles.filter { it.purchasable } }
-                }
-                featuredFailed = popularFetched.await() == null && newestFetched.await() == null && bundlesFetched.await() == null
-                featuredLoading = false
-            }
-            for (type in types) {
+        try {
+            coroutineScope {
                 launch {
-                    val fetched = searchAll(type)
-                    val previous = byType[type]
-                    val results = when {
-                        fetched == null -> previous
-                        fetched.partial && previous != null -> previous
-                        else -> fetched.items
+                    val response = BundleCatalog.search(perPage = FEATURED_ROW_SIZE).getOrNull()
+                    if (response != null && key == cosmeticCatalogueKey()) {
+                        bundles = response.bundles.filter { it.purchasable }
+                        if (WardrobeStoreMemory.key == key) WardrobeStoreMemory.bundles = bundles
                     }
-                    if (results != null) byType = byType + (type to results)
-                    failedTypes = if (results == null) failedTypes + type else failedTypes - type
                 }
+                val fetched = loadWardrobeStoreCatalogue(
+                    key, WardrobeStoreMemory.disk, WardrobeStoreMemory.items.takeIf { WardrobeStoreMemory.key == key },
+                    publish = { items, complete ->
+                        if (key == cosmeticCatalogueKey()) {
+                            val known = items.filter { it.type != CosmeticType.Unknown }
+                            byType = known.groupBy { it.type }
+                            popular = known.take(FEATURED_ROW_SIZE)
+                            newest = known.sortedFor(WardrobeSort.Newest).take(FEATURED_ROW_SIZE)
+                            featuredLoading = false
+                            if (complete) {
+                                if (WardrobeStoreMemory.key != key) WardrobeStoreMemory.bundles = bundles
+                                WardrobeStoreMemory.key = key
+                                WardrobeStoreMemory.items = known
+                            }
+                        }
+                    },
+                ) { page ->
+                    CosmeticStore.search(page = page, perPage = CosmeticStore.MAX_PAGE_SIZE, sort = CosmeticStore.Sort.Popularity, reportFailures = false).getOrNull()
+                }
+                failedTypes = if (fetched == null || fetched.partial) types.toSet() else emptySet()
+                featuredFailed = fetched == null && bundles.isEmpty() && popular.isEmpty()
             }
+        } finally {
+            featuredLoading = false
+            loading = false
         }
-        featuredLoading = false
-        loading = false
     }
-
-    private suspend fun searchAll(type: CosmeticType): StorePageResults? =
-        fetchStorePages { page ->
-            CosmeticStore.search(
-                page = page,
-                perPage = CosmeticStore.MAX_PAGE_SIZE,
-                sort = CosmeticStore.Sort.Popularity,
-                types = listOf(type.serializedName),
-                reportFailures = false,
-            ).getOrNull()
-        }
 }
 
 private const val FEATURED_ROW_SIZE = 6

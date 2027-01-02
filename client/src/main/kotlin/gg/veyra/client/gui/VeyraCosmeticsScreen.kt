@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.cosmetics.BillingService
 import gg.veyra.client.cosmetics.CosmeticCatalog
+import gg.veyra.client.cosmetics.cosmeticCatalogueKey
 import gg.veyra.client.cosmetics.CosmeticLoadProgress
 import gg.veyra.client.cosmetics.CosmeticStore
 import gg.veyra.client.cosmetics.MojangCapeService
@@ -44,16 +45,19 @@ internal fun VeyraCosmeticsScreen() {
         MinecraftCapesOnlyScreen { consent = true }
         return
     }
-    var loadState by remember { mutableStateOf(CosmeticLoadProgress.snapshot()) }
-    LaunchedEffect(Unit) {
+    val wardrobeKey = cosmeticCatalogueKey()
+    var loadState by remember(wardrobeKey) { mutableStateOf(CosmeticLoadProgress.snapshot()) }
+    var metadataReady by remember(wardrobeKey) { mutableStateOf(CosmeticCatalog.hasWardrobeMetadata()) }
+    LaunchedEffect(wardrobeKey) {
         VeyraClient.refreshCosmeticsIfNeeded()
         while (true) {
             loadState = CosmeticLoadProgress.snapshot()
-            if (loadState.ready) break
+            metadataReady = CosmeticCatalog.hasWardrobeMetadata()
+            if (metadataReady) break
             delay(100L)
         }
     }
-    if (!loadState.ready) {
+    if (!metadataReady) {
         CosmeticsLoadingScreen(
             state = loadState,
             onRetry = {

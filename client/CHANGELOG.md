@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.7] - 2027-01-02
+
+### Changed
+
+- Wardrobe restores saved cosmetic and ownership metadata on repeat visits and restarts. Lists become available before preview downloads finish, while fresh catalogue and player requests overlap safely in the background. Equipment is always obtained from live account data.
+- Wardrobe store listings reuse Marketplace's complete disk cache and load all remaining pages progressively with bounded parallel requests. All cosmetics, including Blackthorn, remain available without per-category catalogue downloads.
+
 ## [1.2.6] - 2027-01-02
 
 ### Changed

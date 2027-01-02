@@ -83,6 +83,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import gg.veyra.client.cosmetics.refreshWardrobeMetadata
 import kotlinx.serialization.json.Json
 import gg.veyra.client.gui.VeyraOneConfigIntegration
 import gg.veyra.client.gui.registerVeyraPixelIcons
@@ -332,7 +333,7 @@ object VeyraClient {
     // Covers a command running before the join refresh finishes
     fun refreshCosmeticsIfNeeded() {
         if (!PrivacyConsent.allowsOnlineServices()) return
-        if (CosmeticCatalog.ownedIds().isNotEmpty() || CosmeticCatalog.allDefinitions().isNotEmpty()) {
+        if (CosmeticCatalog.isCatalogListed() && CosmeticCatalog.isOwnershipListed()) {
             CosmeticLoadProgress.markLoaded()
             return
         }
@@ -344,10 +345,20 @@ object VeyraClient {
         CosmeticLoadProgress.beginRefresh()
 
         try {
-            runSuspendCatching { CosmeticCatalog.refreshCatalog() }
-                .onFailure { LOGGER.error("Cosmetic catalog refresh failed", it) }
-            runSuspendCatching { CosmeticCatalog.refreshPlayer().getOrThrow() }
-                .onFailure { if (!it.isSignInBlocked()) LOGGER.error("Player cosmetics refresh failed", it) }
+            CosmeticCatalog.restoreCachedWardrobe()
+            refreshWardrobeMetadata(
+                catalogue = {
+                    runSuspendCatching { CosmeticCatalog.refreshCatalog() }
+                        .onFailure { LOGGER.error("Cosmetic catalog refresh failed", it) }
+                },
+                player = { afterCatalogue ->
+                    runSuspendCatching { CosmeticCatalog.refreshPlayer(afterCatalogue).getOrThrow() }
+                        .onFailure {
+                            if (!it.isSignInBlocked()) LOGGER.error("Player cosmetics refresh failed", it)
+                            CosmeticLoadProgress.fail("Couldn't load your wardrobe. Please try again.")
+                        }
+                },
+            )
             //? if >= 1.21.1 {
             runSuspendCatching { CosmeticService.syncLocalActive() }
                 .onFailure { LOGGER.error("Local active cosmetics sync failed", it) }

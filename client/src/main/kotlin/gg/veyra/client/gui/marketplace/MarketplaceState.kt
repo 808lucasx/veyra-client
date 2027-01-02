@@ -8,9 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import gg.veyra.client.VeyraClient
-import gg.veyra.client.VeyraConfig
 import gg.veyra.VeyraConstants
 import gg.veyra.client.cosmetics.StoreDiskCache
+import gg.veyra.client.cosmetics.cosmeticCatalogueKey
 import gg.veyra.client.cosmetics.BillingService
 import gg.veyra.client.cosmetics.BundleCatalog
 import gg.veyra.client.cosmetics.CosmeticCatalog
@@ -76,7 +76,7 @@ private object MarketplaceCatalog {
     val disk = StoreDiskCache(File("${VeyraConstants.NAME}/cache/marketplace").toPath())
 }
 
-internal fun marketplaceCacheKey(): String = "${VeyraConfig.apiUrl.url.trimEnd('/')}|${ClientPlatform.localPlayerUuid()}"
+internal fun marketplaceCacheKey(): String = cosmeticCatalogueKey()
 
 internal class MarketplaceState(private val cacheKey: String = marketplaceCacheKey(), val retry: () -> Unit = {}) {
     private val initialItems = MarketplaceCatalog.items.takeIf { MarketplaceCatalog.key == cacheKey }

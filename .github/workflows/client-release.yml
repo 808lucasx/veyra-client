@@ -63,6 +63,9 @@ jobs:
           --tests gg.veyra.compat.SkullCacheMixinTest
           --tests gg.veyra.test.StorePagesTest
           --tests gg.veyra.test.StoreDiskCacheTest
+          --tests gg.veyra.test.WardrobeMetadataCacheTest
+          --tests gg.veyra.test.WardrobeStoreLoaderTest
+          --tests gg.veyra.test.WardrobeRefreshTest
           --no-daemon --stacktrace
 
       - name: Build every Minecraft version

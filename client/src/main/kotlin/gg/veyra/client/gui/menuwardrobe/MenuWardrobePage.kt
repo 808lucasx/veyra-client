@@ -451,7 +451,7 @@ private fun WardrobeContent(online: Boolean, onBack: () -> Unit, onMarketplace: 
             groups = groups,
             title = when {
                 !online -> "Capes"
-                loadState.ready -> "Equipped"
+                CosmeticCatalog.hasWardrobeMetadata() -> if (loadState.ready) "Equipped" else "Wardrobe · refreshing previews"
                 else -> loadState.failure ?: loadState.label
             },
             activeType = drawer.slotType,
@@ -488,7 +488,7 @@ private fun WardrobeContent(online: Boolean, onBack: () -> Unit, onMarketplace: 
                     },
                     bottom = when {
                         !online -> null
-                        loadState.ready -> {
+                        CosmeticCatalog.hasWardrobeMetadata() -> {
                             { SeasonalBundlePanel(items, onMarketplace, Modifier.fillMaxWidth()) }
                         }
                         else -> {

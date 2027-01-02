@@ -34,6 +34,7 @@ import org.polyfrost.design.ui.a11y.Motion
 import org.polyfrost.oneconfig.api.ui.v1.page.currentPageSearchQuery
 import gg.veyra.client.VeyraClient
 import gg.veyra.client.cosmetics.MojangCapeService
+import gg.veyra.client.cosmetics.cosmeticCatalogueKey
 import gg.veyra.client.cosmetics.MojangCapeState
 import gg.veyra.client.cosmetics.capes.CapeOrder
 import gg.veyra.client.cosmetics.capes.CapeProvider
@@ -69,9 +70,10 @@ internal fun WardrobeShell(
     polyPlusAvailable: Boolean = true,
     onConsent: () -> Unit = {},
 ) {
-    val store = remember { WardrobeStoreData() }
+    val catalogueKey = cosmeticCatalogueKey()
+    val store = remember(catalogueKey) { WardrobeStoreData(catalogueKey) }
     var storeReloadKey by remember { mutableIntStateOf(0) }
-    LaunchedEffect(storeReloadKey) {
+    LaunchedEffect(store, storeReloadKey) {
         if (polyPlusAvailable) {
             store.load()
         } else {
