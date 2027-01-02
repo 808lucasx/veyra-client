@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import gg.veyra.client.VeyraClient
+import gg.veyra.client.VeyraConfig
+import gg.veyra.VeyraConstants
+import gg.veyra.client.cosmetics.StoreDiskCache
 import gg.veyra.client.cosmetics.BillingService
 import gg.veyra.client.cosmetics.BundleCatalog
 import gg.veyra.client.cosmetics.CosmeticCatalog
@@ -37,6 +40,7 @@ import gg.veyra.client.network.http.responses.BundleInfo
 import gg.veyra.client.network.http.responses.CosmeticStoreInfo
 import gg.veyra.client.network.http.responses.CosmeticType
 import gg.veyra.client.utils.ClientPlatform
+import java.io.File
 
 internal enum class MarketPhase { Loading, Ready, Failed }
 
@@ -66,14 +70,25 @@ internal object MarketplaceCart {
 }
 
 private object MarketplaceCatalog {
+    var key: String? = null
     var items: List<CosmeticStoreInfo>? = null
     var bundle: MarketBundle? = null
+    val disk = StoreDiskCache(File("${VeyraConstants.NAME}/cache/marketplace").toPath())
 }
 
-internal class MarketplaceState {
-    var phase by mutableStateOf(if (MarketplaceCatalog.items != null) MarketPhase.Ready else MarketPhase.Loading)
+internal fun marketplaceCacheKey(): String = "${VeyraConfig.apiUrl.url.trimEnd('/')}|${ClientPlatform.localPlayerUuid()}"
+
+internal class MarketplaceState(private val cacheKey: String = marketplaceCacheKey(), val retry: () -> Unit = {}) {
+    private val initialItems = MarketplaceCatalog.items.takeIf { MarketplaceCatalog.key == cacheKey }
+    var phase by mutableStateOf(if (initialItems != null) MarketPhase.Ready else MarketPhase.Loading)
         private set
-    var items by mutableStateOf(MarketplaceCatalog.items.orEmpty())
+    var items by mutableStateOf(initialItems.orEmpty())
+        private set
+    var refreshing by mutableStateOf(false)
+        private set
+    var refreshFailed by mutableStateOf(false)
+        private set
+    var catalogueComplete by mutableStateOf(initialItems != null)
         private set
     var ownedIds by mutableStateOf(CosmeticCatalog.ownedIds())
         private set
@@ -81,7 +96,7 @@ internal class MarketplaceState {
         private set
     var locker by mutableStateOf(cosmeticItems())
         private set
-    var bundle by mutableStateOf(MarketplaceCatalog.bundle)
+    var bundle by mutableStateOf(MarketplaceCatalog.bundle.takeIf { MarketplaceCatalog.key == cacheKey })
         private set
     var facing by mutableStateOf<CosmeticType?>(null)
         private set
@@ -150,27 +165,51 @@ internal class MarketplaceState {
         items.flatMap { it.tags.custom }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 
     suspend fun load() {
-        val cached = MarketplaceCatalog.items != null
-        if (!cached) phase = MarketPhase.Loading
-        val fetched = fetchItems()
-        if (fetched == null) {
-            if (!cached) phase = MarketPhase.Failed
-            return
+        refreshing = true
+        refreshFailed = false
+        try {
+            if (!catalogueComplete) {
+                MarketplaceCatalog.disk.read(cacheKey)?.let { cached ->
+                    if (cacheKey != marketplaceCacheKey()) return
+                    publishComplete(cached.filter { it.type != CosmeticType.Unknown })
+                }
+            }
+            val keepComplete = catalogueComplete
+            val fetched = fetchStorePages(onProgress = { progress ->
+                if (!keepComplete && cacheKey == marketplaceCacheKey()) {
+                    items = progress.filter { it.type != CosmeticType.Unknown }
+                    phase = MarketPhase.Ready
+                }
+            }) { page ->
+                CosmeticStore.search(page = page, perPage = CosmeticStore.MAX_PAGE_SIZE, sort = CosmeticStore.Sort.Popularity).getOrNull()
+            }
+            if (cacheKey != marketplaceCacheKey()) return
+            if (fetched == null || fetched.partial) {
+                refreshFailed = true
+                if (!catalogueComplete && items.isEmpty()) phase = MarketPhase.Failed
+                return
+            }
+            publishComplete(fetched.items.filter { it.type != CosmeticType.Unknown })
+            MarketplaceCatalog.disk.write(cacheKey, fetched)
+            // Items are already usable while the featured bundle is fetched.
+            val live = liveBundle(items)
+            if (cacheKey == marketplaceCacheKey()) {
+                MarketplaceCatalog.bundle = live
+                bundle = live
+            }
+        } finally {
+            refreshing = false
         }
-        val live = liveBundle(fetched)
-        MarketplaceCatalog.items = fetched
-        MarketplaceCatalog.bundle = live
-        items = fetched
-        bundle = live
-        syncPlayer()
-        phase = MarketPhase.Ready
     }
 
-    private suspend fun fetchItems(): List<CosmeticStoreInfo>? {
-        val fetched = fetchStorePages { page ->
-            CosmeticStore.search(page = page, perPage = CosmeticStore.MAX_PAGE_SIZE, sort = CosmeticStore.Sort.Popularity).getOrNull()
-        }
-        return fetched?.takeUnless { it.partial }?.items?.filter { it.type != CosmeticType.Unknown }
+    private fun publishComplete(fetched: List<CosmeticStoreInfo>) {
+        if (MarketplaceCatalog.key != cacheKey) MarketplaceCatalog.bundle = null
+        MarketplaceCatalog.key = cacheKey
+        MarketplaceCatalog.items = fetched
+        items = fetched
+        catalogueComplete = true
+        syncPlayer()
+        phase = MarketPhase.Ready
     }
 
     private suspend fun liveBundle(items: List<CosmeticStoreInfo>): MarketBundle? {

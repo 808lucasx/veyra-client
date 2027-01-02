@@ -62,6 +62,7 @@ jobs:
           --tests gg.veyra.compat.IdentitySortKeysTest
           --tests gg.veyra.compat.SkullCacheMixinTest
           --tests gg.veyra.test.StorePagesTest
+          --tests gg.veyra.test.StoreDiskCacheTest
           --no-daemon --stacktrace
 
       - name: Build every Minecraft version

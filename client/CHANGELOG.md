@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.6] - 2027-01-02
+
+### Changed
+
+- Marketplace shows the first page immediately, loads the remaining catalogue with up to four concurrent requests, and saves complete catalogues on disk for fast repeat visits and restarts. Cached listings stay visible during background refresh, including later-page cosmetics such as Blackthorn.
+- Catalogue caches are separated by account and server. Loading progress and retry controls distinguish an incomplete first load from a complete catalogue.
+
 ## [1.2.5] - 2027-01-01
 
 ### Fixed

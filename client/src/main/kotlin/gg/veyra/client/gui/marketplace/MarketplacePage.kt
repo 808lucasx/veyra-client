@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import gg.veyra.client.VeyraClient
 import org.polyfrost.design.ui.ExperimentalDesignUiApi
 import org.polyfrost.design.ui.components.ControlSize
@@ -36,13 +37,14 @@ private const val PLAYER_SYNC_MILLIS = 1_500L
 
 @Composable
 internal fun BoxScope.MarketplacePage(onBack: () -> Unit, onWardrobe: () -> Unit) {
-    val state = remember { MarketplaceState() }
     var consent by rememberOnlineConsent()
     var attempt by remember { mutableIntStateOf(0) }
+    val cacheKey = marketplaceCacheKey()
+    val state = remember(cacheKey) { MarketplaceState(cacheKey) { attempt++ } }
     LaunchedEffect(state, consent, attempt) {
         if (!consent) return@LaunchedEffect
         VeyraClient.refreshCosmeticsIfNeeded()
-        state.load()
+        launch { state.load() }
         while (true) {
             delay(PLAYER_SYNC_MILLIS)
             state.syncPlayer()

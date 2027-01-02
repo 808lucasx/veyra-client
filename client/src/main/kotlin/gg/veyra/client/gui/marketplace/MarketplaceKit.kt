@@ -123,6 +123,20 @@ internal fun MarketBody(state: MarketplaceState, grid: LazyGridState, entries: L
             TextButton(text = "Redeem code", onClick = state::toggleRedeem, modifier = Modifier, style = ControlStyle.Secondary, size = ControlSize.Large)
             TextButton(text = "Cart (${state.cart.size})", icon = CART_ICON, onClick = state::toggleCart, modifier = Modifier, style = ControlStyle.Primary, size = ControlSize.Large)
         }
+        if (state.refreshing || state.refreshFailed) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val status = when {
+                    state.refreshFailed && state.catalogueComplete -> "Showing saved cosmetics. Couldn't refresh the catalogue."
+                    state.refreshFailed -> "Couldn't load all cosmetics. Try again to see the rest."
+                    state.catalogueComplete -> "Refreshing cosmetics in the background..."
+                    else -> "Loading all cosmetics... ${state.items.size} loaded"
+                }
+                Text(status, modifier = Modifier.weight(1f), color = PolyTheme.current.mutedText)
+                if (state.refreshFailed) {
+                    TextButton(text = "Retry", onClick = state.retry, modifier = Modifier, style = ControlStyle.Secondary, size = ControlSize.Compact)
+                }
+            }
+        }
         if (entries.isEmpty()) {
             MarketEmpty(state, Modifier.weight(1f).fillMaxWidth())
             return@Column
@@ -162,6 +176,10 @@ internal fun MarketBody(state: MarketplaceState, grid: LazyGridState, entries: L
 
 @Composable
 private fun MarketEmpty(state: MarketplaceState, modifier: Modifier) {
+    if (state.refreshing && !state.catalogueComplete) {
+        EmptyState("Still loading cosmetics", modifier, text = "More cosmetics are being added to search.")
+        return
+    }
     if (state.narrowed) {
         EmptyState(
             "No cosmetics match that filter",
